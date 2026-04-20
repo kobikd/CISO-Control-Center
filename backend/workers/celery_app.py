@@ -1,0 +1,42 @@
+from celery import Celery
+from celery.schedules import crontab
+import os
+
+REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+
+celery_app = Celery(
+    "ccc",
+    broker=REDIS_URL,
+    backend=REDIS_URL,
+    include=["workers.scans", "workers.intel_tasks"],
+)
+
+celery_app.conf.update(
+    task_serializer="json",
+    result_serializer="json",
+    accept_content=["json"],
+    timezone="UTC",
+    enable_utc=True,
+    task_routes={
+        "workers.scans.*": {"queue": "scans"},
+        "workers.intel_tasks.*": {"queue": "intel"},
+    },
+    beat_schedule={
+        "check-scan-schedule": {
+            "task": "workers.scans.check_scan_schedule",
+            "schedule": 300,  # every 5 minutes
+        },
+        "fetch-intel-feeds": {
+            "task": "workers.intel_tasks.fetch_intel_feeds",
+            "schedule": crontab(minute=0, hour="*/6"),
+        },
+        "run-daily-sca": {
+            "task": "workers.scans.run_daily_sca",
+            "schedule": crontab(minute=0, hour=2),
+        },
+        "purge-expired-sessions": {
+            "task": "workers.intel_tasks.purge_expired_sessions",
+            "schedule": crontab(minute=0),  # hourly
+        },
+    },
+)
