@@ -11,3 +11,4 @@ redis>=5.0.0
 celery[redis]>=5.4.0
 python-multipart>=0.0.9
 itsdangerous>=2.2.0
+pyyaml>=6.0
