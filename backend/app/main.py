@@ -10,6 +10,15 @@ from app.api.v1.settings import router as settings_router
 
 app = FastAPI(title="CISO Control Center API", version="0.1.0")
 
+
+@app.on_event("startup")
+async def _seed_vendor_map():
+    from app.database import AsyncSessionLocal
+    from app.scanning.seed import seed_default_vendor_map
+    async with AsyncSessionLocal() as db:
+        await seed_default_vendor_map(db)
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173"],

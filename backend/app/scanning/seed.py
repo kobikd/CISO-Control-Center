@@ -45,3 +45,13 @@ async def seed_from_yaml(db: AsyncSession, path: str | Path) -> None:
             vendor_id=vid,
         ))
     await db.commit()
+
+
+from pathlib import Path as _Path
+
+DEFAULT_VENDOR_MAP_YAML = _Path(__file__).parent / "vendor_map.yaml"
+
+
+async def seed_default_vendor_map(db) -> None:
+    """Seed from the bundled vendor_map.yaml. Thin wrapper for startup hooks."""
+    await seed_from_yaml(db, DEFAULT_VENDOR_MAP_YAML)
