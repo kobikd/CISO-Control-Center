@@ -56,6 +56,9 @@ class Asset(Base):
     next_scan_at: Mapped[datetime | None] = mapped_column(TIMESTAMP, nullable=True)
     created_at: Mapped[datetime] = mapped_column(TIMESTAMP, default=datetime.utcnow)
     deleted_at: Mapped[datetime | None] = mapped_column(TIMESTAMP, nullable=True)
+    team_id: Mapped[int | None] = mapped_column(
+        BigIntegerPK, ForeignKey("teams.id", ondelete="SET NULL"), nullable=True
+    )
 
 
 class ScanJob(Base):
