@@ -1,0 +1,48 @@
+vendors:
+  - slug: aws
+    name: AWS
+    website: https://aws.amazon.com
+    criticality: tier_1
+  - slug: okta
+    name: Okta
+    website: https://okta.com
+    criticality: tier_1
+  - slug: google
+    name: Google
+    website: https://cloud.google.com
+    criticality: tier_1
+  - slug: microsoft
+    name: Microsoft
+    website: https://azure.microsoft.com
+    criticality: tier_1
+  - slug: stripe
+    name: Stripe
+    website: https://stripe.com
+    criticality: tier_1
+  - slug: cloudflare
+    name: Cloudflare
+    website: https://cloudflare.com
+    criticality: tier_1
+  - slug: vmware
+    name: VMware / Spring
+    website: https://spring.io
+    criticality: tier_2
+  - slug: apache
+    name: Apache Software Foundation
+    website: https://apache.org
+    criticality: tier_2
+  - slug: ffmpeg
+    name: FFmpeg
+    website: https://ffmpeg.org
+    criticality: tier_3
+
+package_mappings:
+  - {ecosystem: pypi, name: boto3,     vendor: aws}
+  - {ecosystem: pypi, name: botocore,  vendor: aws}
+  - {ecosystem: pypi, name: stripe,    vendor: stripe}
+  - {ecosystem: pypi, name: google-api-core, vendor: google}
+  - {ecosystem: npm,  name: stripe,        vendor: stripe}
+  - {ecosystem: npm,  name: okta-auth-js,  vendor: okta}
+  - {ecosystem: npm,  name: "@okta/okta-sdk-nodejs", vendor: okta}
+  - {ecosystem: maven, name: "com.amazonaws:aws-java-sdk", vendor: aws}
+  - {ecosystem: maven, name: "org.apache.logging.log4j:log4j-core", vendor: apache}
