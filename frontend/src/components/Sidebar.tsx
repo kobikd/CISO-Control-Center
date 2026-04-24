@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext'
 const navItems = [
   { to: '/',             label: 'Dashboard',    icon: '⊞' },
   { to: '/assets',       label: 'Assets',       icon: '◈' },
+  { to: '/vendors',      label: 'Vendors',      icon: '◉' },
   { to: '/dependencies', label: 'Dependencies', icon: '⬡' },
   { to: '/intel',        label: 'Intel Hub',    icon: '◎' },
   { to: '/settings',     label: 'Settings',     icon: '⚙' },

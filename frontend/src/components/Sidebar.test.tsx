@@ -19,6 +19,7 @@ test('renders all nav links', () => {
   renderSidebar()
   expect(screen.getByText('Dashboard')).toBeInTheDocument()
   expect(screen.getByText('Assets')).toBeInTheDocument()
+  expect(screen.getByText('Vendors')).toBeInTheDocument()
   expect(screen.getByText('Dependencies')).toBeInTheDocument()
   expect(screen.getByText('Intel Hub')).toBeInTheDocument()
   expect(screen.getByText('Settings')).toBeInTheDocument()
