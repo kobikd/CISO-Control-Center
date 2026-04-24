@@ -40,3 +40,16 @@ celery_app.conf.update(
         },
     },
 )
+
+celery_app.conf.beat_schedule.update({
+    "refresh-kev-every-6h": {
+        "task": "workers.enrichment.refresh_kev_feed",
+        "schedule": 6 * 60 * 60,
+    },
+    "refresh-eol-every-24h": {
+        "task": "workers.enrichment.refresh_eol_data",
+        "schedule": 24 * 60 * 60,
+    },
+})
+
+import workers.enrichment  # noqa: F401
