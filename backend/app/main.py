@@ -7,6 +7,7 @@ from app.api.v1.libraries import router as libraries_router
 from app.api.v1.intel import router as intel_router
 from app.api.v1.dashboard import router as dashboard_router
 from app.api.v1.settings import router as settings_router
+from app.api.v1.vendors import router as vendors_router
 
 app = FastAPI(title="CISO Control Center API", version="0.1.0")
 
@@ -36,4 +37,5 @@ api_v1.include_router(libraries_router)
 api_v1.include_router(intel_router)
 api_v1.include_router(dashboard_router)
 api_v1.include_router(settings_router)
+api_v1.include_router(vendors_router)
 app.include_router(api_v1)
