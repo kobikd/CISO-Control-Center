@@ -5,6 +5,7 @@ from app.models.library import Library
 from app.models.intel import IntelAlert
 from app.models.vendor import Vendor, VendorCriticality, BreachStatus, VendorPackageMapping
 from app.models.team import Team
+from app.models.detection import VendorDetection, DetectionSignalType
 
 __all__ = [
     "User", "UserSession",
@@ -14,4 +15,5 @@ __all__ = [
     "IntelAlert",
     "Vendor", "VendorCriticality", "BreachStatus", "VendorPackageMapping",
     "Team",
+    "VendorDetection", "DetectionSignalType",
 ]
