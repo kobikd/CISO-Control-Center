@@ -1,0 +1,209 @@
+# Curated v1 catalog — ~30 decision-relevant vendors.
+# Signals are OR'd: any match registers a detection.
+# `name` on header signals is case-insensitive header name.
+
+- vendor_slug: cloudflare
+  vendor_name: Cloudflare
+  criticality: tier_1
+  signals:
+    - { type: header, name: server,    pattern: '^cloudflare' }
+    - { type: header, name: cf-ray,    pattern: '.+' }
+    - { type: tls_issuer,              pattern: 'Cloudflare,?\s*Inc' }
+
+- vendor_slug: aws
+  vendor_name: Amazon Web Services
+  criticality: tier_1
+  signals:
+    - { type: header, name: server,            pattern: 'AmazonS3|AmazonCloudFront|awselb' }
+    - { type: header, name: x-amz-request-id,  pattern: '.+' }
+    - { type: header, name: x-amz-cf-id,       pattern: '.+' }
+    - { type: tls_issuer,                       pattern: 'Amazon|AWS' }
+
+- vendor_slug: fastly
+  vendor_name: Fastly
+  criticality: tier_1
+  signals:
+    - { type: header, name: x-fastly-request-id, pattern: '.+' }
+    - { type: header, name: server,               pattern: 'Fastly' }
+
+- vendor_slug: akamai
+  vendor_name: Akamai
+  criticality: tier_1
+  signals:
+    - { type: header, name: server,               pattern: 'AkamaiGHost|AkamaiNetStorage' }
+    - { type: header, name: x-akamai-transformed, pattern: '.+' }
+
+- vendor_slug: stripe
+  vendor_name: Stripe
+  criticality: tier_1
+  signals:
+    - { type: script_src, pattern: 'https://js\.stripe\.com/' }
+    - { type: cookie,     pattern: '^__stripe_' }
+
+- vendor_slug: paypal
+  vendor_name: PayPal
+  criticality: tier_1
+  signals:
+    - { type: script_src, pattern: 'paypal\.com/sdk/js' }
+    - { type: script_src, pattern: 'www\.paypalobjects\.com' }
+
+- vendor_slug: okta
+  vendor_name: Okta
+  criticality: tier_1
+  signals:
+    - { type: script_src, pattern: '\.okta\.com/' }
+    - { type: cookie,     pattern: '^okta_' }
+
+- vendor_slug: auth0
+  vendor_name: Auth0
+  criticality: tier_1
+  signals:
+    - { type: script_src, pattern: 'cdn\.auth0\.com' }
+    - { type: link_href,  pattern: 'cdn\.auth0\.com' }
+
+- vendor_slug: salesforce
+  vendor_name: Salesforce
+  criticality: tier_1
+  signals:
+    - { type: script_src, pattern: 'salesforce\.com|force\.com' }
+
+- vendor_slug: shopify
+  vendor_name: Shopify
+  criticality: tier_1
+  signals:
+    - { type: header,     name: x-shopify-stage, pattern: '.+' }
+    - { type: script_src, pattern: 'cdn\.shopify\.com' }
+
+- vendor_slug: google-tag-manager
+  vendor_name: Google Tag Manager
+  criticality: tier_2
+  signals:
+    - { type: script_src, pattern: 'googletagmanager\.com/gtm\.js' }
+    - { type: script_src, pattern: 'googletagmanager\.com/gtag/js' }
+
+- vendor_slug: google-analytics
+  vendor_name: Google Analytics
+  criticality: tier_2
+  signals:
+    - { type: script_src, pattern: 'google-analytics\.com/analytics\.js' }
+    - { type: script_src, pattern: 'googletagmanager\.com/gtag/js\?id=G-' }
+    - { type: cookie,     pattern: '^_ga' }
+
+- vendor_slug: segment
+  vendor_name: Segment
+  criticality: tier_2
+  signals:
+    - { type: script_src, pattern: 'cdn\.segment\.com' }
+
+- vendor_slug: mixpanel
+  vendor_name: Mixpanel
+  criticality: tier_2
+  signals:
+    - { type: script_src, pattern: 'cdn\.mxpnl\.com' }
+    - { type: cookie,     pattern: '^mp_' }
+
+- vendor_slug: amplitude
+  vendor_name: Amplitude
+  criticality: tier_2
+  signals:
+    - { type: script_src, pattern: 'cdn\.amplitude\.com' }
+
+- vendor_slug: hotjar
+  vendor_name: Hotjar
+  criticality: tier_2
+  signals:
+    - { type: script_src, pattern: 'static\.hotjar\.com' }
+    - { type: cookie,     pattern: '^_hj' }
+
+- vendor_slug: datadog
+  vendor_name: Datadog
+  criticality: tier_2
+  signals:
+    - { type: script_src, pattern: 'datadoghq-browser-agent\.com' }
+    - { type: script_src, pattern: 'browser-intake-datadoghq\.com' }
+
+- vendor_slug: sentry
+  vendor_name: Sentry
+  criticality: tier_2
+  signals:
+    - { type: script_src, pattern: 'browser\.sentry-cdn\.com' }
+    - { type: script_src, pattern: 'js\.sentry-cdn\.com' }
+
+- vendor_slug: new-relic
+  vendor_name: New Relic
+  criticality: tier_2
+  signals:
+    - { type: script_src, pattern: 'js-agent\.newrelic\.com' }
+
+- vendor_slug: intercom
+  vendor_name: Intercom
+  criticality: tier_2
+  signals:
+    - { type: script_src, pattern: 'widget\.intercom\.io' }
+    - { type: cookie,     pattern: '^intercom-' }
+
+- vendor_slug: zendesk
+  vendor_name: Zendesk
+  criticality: tier_2
+  signals:
+    - { type: script_src, pattern: 'static\.zdassets\.com' }
+    - { type: script_src, pattern: 'zendesk\.com/embeddable_framework' }
+
+- vendor_slug: hubspot
+  vendor_name: HubSpot
+  criticality: tier_2
+  signals:
+    - { type: script_src, pattern: 'js\.hs-scripts\.com' }
+    - { type: script_src, pattern: 'js\.hsforms\.net' }
+    - { type: cookie,     pattern: '^__hstc|^hubspotutk' }
+
+- vendor_slug: cloudfront
+  vendor_name: Amazon CloudFront
+  criticality: tier_2
+  signals:
+    - { type: header, name: via,          pattern: 'CloudFront' }
+    - { type: header, name: x-amz-cf-pop, pattern: '.+' }
+
+- vendor_slug: vercel
+  vendor_name: Vercel
+  criticality: tier_2
+  signals:
+    - { type: header, name: server,       pattern: 'Vercel' }
+    - { type: header, name: x-vercel-id,  pattern: '.+' }
+
+- vendor_slug: netlify
+  vendor_name: Netlify
+  criticality: tier_2
+  signals:
+    - { type: header, name: server,           pattern: 'Netlify' }
+    - { type: header, name: x-nf-request-id,  pattern: '.+' }
+
+- vendor_slug: github
+  vendor_name: GitHub
+  criticality: tier_2
+  signals:
+    - { type: header, name: server, pattern: 'GitHub\.com' }
+
+- vendor_slug: launchdarkly
+  vendor_name: LaunchDarkly
+  criticality: tier_2
+  signals:
+    - { type: script_src, pattern: 'app\.launchdarkly\.com' }
+
+- vendor_slug: optimizely
+  vendor_name: Optimizely
+  criticality: tier_2
+  signals:
+    - { type: script_src, pattern: 'cdn\.optimizely\.com' }
+
+- vendor_slug: typeform
+  vendor_name: Typeform
+  criticality: tier_3
+  signals:
+    - { type: script_src, pattern: 'embed\.typeform\.com' }
+
+- vendor_slug: facebook-pixel
+  vendor_name: Meta Pixel
+  criticality: tier_3
+  signals:
+    - { type: script_src, pattern: 'connect\.facebook\.net.*fbevents\.js' }
