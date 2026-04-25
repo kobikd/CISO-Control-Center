@@ -1,14 +1,17 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response, status as http_status
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, distinct
+from sqlalchemy import select, func, distinct, update
 
 from app.database import get_db
 from app.auth.middleware import get_current_user, require_admin
 from app.models.vendor import Vendor, VendorCriticality, BreachStatus
 from app.models.library import Library
 from app.models.asset import Asset
+from app.models.detection import VendorDetection
 from app.models.user import User
-from app.schemas.vendor import VendorOut, VendorDetail, VendorPatch, PaginatedVendors
+from app.schemas.vendor import VendorOut, VendorDetail, VendorPatch, PaginatedVendors, VendorCreate
 
 router = APIRouter(prefix="/vendors", tags=["vendors"])
 
@@ -80,3 +83,61 @@ async def patch_vendor(
     await db.commit()
     await db.refresh(v)
     return v
+
+
+@router.post("", response_model=VendorOut, status_code=http_status.HTTP_201_CREATED)
+async def create_vendor(
+    body: VendorCreate,
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    v = Vendor(
+        name=body.name, slug=body.slug, website=body.website,
+        criticality=body.criticality,
+    )
+    db.add(v)
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="vendor name or slug already exists")
+    await db.refresh(v)
+    return v
+
+
+@router.delete("/{vendor_id}")
+async def delete_vendor(
+    vendor_id: int,
+    force: bool = False,
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    v = await db.get(Vendor, vendor_id)
+    if not v:
+        raise HTTPException(status_code=404, detail="Vendor not found")
+
+    libs = (await db.execute(
+        select(func.count()).select_from(Library).where(Library.vendor_id == vendor_id)
+    )).scalar_one()
+    detections = (await db.execute(
+        select(func.count()).select_from(VendorDetection).where(VendorDetection.vendor_id == vendor_id)
+    )).scalar_one()
+
+    if (libs or detections) and not force:
+        return JSONResponse(
+            status_code=409,
+            content={
+                "detail": "vendor has references",
+                "blast_radius": {"libraries": int(libs), "detections": int(detections)},
+            },
+        )
+
+    if force:
+        await db.execute(
+            update(Library).where(Library.vendor_id == vendor_id).values(vendor_id=None)
+        )
+        # VendorDetection rows cascade-delete via FK ON DELETE CASCADE
+
+    await db.delete(v)
+    await db.commit()
+    return Response(status_code=204)
