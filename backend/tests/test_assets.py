@@ -52,3 +52,8 @@ async def test_soft_delete_asset(client: AsyncClient, admin_token):
     list_r = await client.get("/api/v1/assets", cookies={"session": admin_token})
     ids = [a["id"] for a in list_r.json()["data"]]
     assert asset_id not in ids
+
+
+def test_scan_job_type_includes_web_recon():
+    from app.models.asset import ScanJobType
+    assert ScanJobType.web_recon.value == "web_recon"

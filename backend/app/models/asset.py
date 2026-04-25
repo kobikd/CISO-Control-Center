@@ -33,6 +33,7 @@ class ScanJobType(str, enum.Enum):
     vuln_scan = "vuln_scan"
     sca = "sca"
     ssl_check = "ssl_check"
+    web_recon = "web_recon"
 
 
 class ScanJobStatus(str, enum.Enum):
