@@ -37,7 +37,7 @@ services:
 
   celery-worker:
     build: ./backend
-    command: celery -A workers.celery_app worker -Q scans,intel -l info
+    command: celery -A workers.celery_app worker -Q scans,intel,recon -l info
     env_file: .env
     depends_on:
       mysql:

@@ -8,7 +8,7 @@ celery_app = Celery(
     "ccc",
     broker=REDIS_URL,
     backend=REDIS_URL,
-    include=["workers.scans", "workers.intel_tasks"],
+    include=["workers.scans", "workers.intel_tasks", "workers.web_recon"],
 )
 
 celery_app.conf.update(
@@ -20,6 +20,7 @@ celery_app.conf.update(
     task_routes={
         "workers.scans.*": {"queue": "scans"},
         "workers.intel_tasks.*": {"queue": "intel"},
+        "workers.web_recon.*": {"queue": "recon"},
     },
     beat_schedule={
         "check-scan-schedule": {
@@ -49,6 +50,13 @@ celery_app.conf.beat_schedule.update({
     "refresh-eol-every-24h": {
         "task": "workers.enrichment.refresh_eol_data",
         "schedule": 24 * 60 * 60,
+    },
+})
+
+celery_app.conf.beat_schedule.update({
+    "refresh-web-recon-weekly": {
+        "task": "workers.web_recon.refresh_all_domains",
+        "schedule": crontab(minute=0, hour=3, day_of_week=1),  # Monday 03:00 UTC
     },
 })
 
