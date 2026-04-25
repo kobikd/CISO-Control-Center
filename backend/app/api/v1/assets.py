@@ -1,12 +1,18 @@
+from collections import defaultdict
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, status, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 from app.database import get_db
 from app.auth.middleware import get_current_user
-from app.models.asset import Asset, AssetStatus, ScanJob, ScanJobType
+from app.models.asset import Asset, AssetStatus, AssetType, ScanJob, ScanJobType
+from app.models.detection import VendorDetection
+from app.models.vendor import Vendor
 from app.models.user import User
 from app.schemas.asset import AssetCreate, AssetUpdate, AssetOut, PaginatedAssets
+from app.schemas.vendor import VendorOut
+from app.schemas.detection import VendorDetectionsGroup, SignalOut
+from app.services.scan_dispatch import dispatch_scan
 
 router = APIRouter(prefix="/assets", tags=["assets"])
 
@@ -36,6 +42,14 @@ async def create_asset(
     db.add(asset)
     await db.commit()
     await db.refresh(asset)
+
+    if asset.type == AssetType.domain:
+        job = ScanJob(asset_id=asset.id, type=ScanJobType.web_recon)
+        db.add(job)
+        await db.commit()
+        await db.refresh(job)
+        dispatch_scan(job, asset)
+
     return asset
 
 
@@ -94,11 +108,12 @@ async def trigger_scan(
     asset = result.scalar_one_or_none()
     if not asset:
         raise HTTPException(status_code=404, detail="Asset not found")
-    job = ScanJob(asset_id=asset_id, type=ScanJobType.vuln_scan)
+    job_type = ScanJobType.web_recon if asset.type == AssetType.domain else ScanJobType.sca
+    job = ScanJob(asset_id=asset_id, type=job_type)
     db.add(job)
     await db.commit()
     await db.refresh(job)
-    # Celery task enqueue — implemented in Asset Scanning pillar spec
+    dispatch_scan(job, asset)
     return {"scan_job_id": job.id, "status": "pending"}
 
 
@@ -116,3 +131,44 @@ async def list_scan_jobs(
     )
     jobs = jobs_result.scalars().all()
     return {"data": [{"id": j.id, "type": j.type, "status": j.status, "started_at": j.started_at, "completed_at": j.completed_at} for j in jobs]}
+
+
+@router.get("/{asset_id}/detections", response_model=list[VendorDetectionsGroup])
+async def list_asset_detections(
+    asset_id: int,
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    asset = (await db.execute(
+        select(Asset).where(Asset.id == asset_id, Asset.deleted_at.is_(None))
+    )).scalar_one_or_none()
+    if not asset:
+        raise HTTPException(status_code=404, detail="Asset not found")
+
+    rows = (await db.execute(
+        select(VendorDetection, Vendor)
+        .join(Vendor, Vendor.id == VendorDetection.vendor_id)
+        .where(VendorDetection.asset_id == asset_id)
+    )).all()
+
+    grouped: dict[int, list[VendorDetection]] = defaultdict(list)
+    vendor_by_id: dict[int, Vendor] = {}
+    for det, v in rows:
+        grouped[v.id].append(det)
+        vendor_by_id[v.id] = v
+
+    return [
+        VendorDetectionsGroup(
+            vendor=VendorOut.model_validate(vendor_by_id[vid]),
+            signals=[
+                SignalOut(
+                    type=d.signal_type.value,
+                    value=d.signal_value,
+                    first_seen_at=d.first_seen_at,
+                    last_seen_at=d.last_seen_at,
+                )
+                for d in grouped[vid]
+            ],
+        )
+        for vid in grouped
+    ]
