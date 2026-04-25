@@ -1,6 +1,9 @@
+import re
 from datetime import datetime
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from app.models.vendor import VendorCriticality, BreachStatus
+
+_SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
 
 class VendorOut(BaseModel):
@@ -34,3 +37,22 @@ class PaginatedVendors(BaseModel):
     total: int
     page: int
     per_page: int
+
+
+class VendorCreate(BaseModel):
+    name: str
+    slug: str
+    website: str | None = None
+    criticality: VendorCriticality = VendorCriticality.tier_3
+
+    @field_validator("slug")
+    @classmethod
+    def _slug_format(cls, v: str) -> str:
+        if not _SLUG_RE.match(v):
+            raise ValueError("slug must be lowercase alphanumerics separated by hyphens")
+        return v
+
+
+class VendorBlastRadius(BaseModel):
+    libraries: int
+    detections: int
