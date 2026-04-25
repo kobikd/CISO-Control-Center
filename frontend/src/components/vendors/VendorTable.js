@@ -1,0 +1,7 @@
+import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+import { VendorChip } from './VendorChip';
+export function VendorTable({ rows }) {
+    return (_jsxs("div", { className: "bg-slate-900 border border-slate-800 rounded", children: [_jsxs("div", { className: "grid grid-cols-[2fr_1fr_1fr_1.5fr_1fr_1fr] px-3.5 py-2.5 text-[11px] uppercase text-slate-400 border-b border-slate-800", children: [_jsx("div", { children: "Vendor" }), _jsx("div", { children: "Tier" }), _jsx("div", { children: "Status" }), _jsx("div", { children: "Blast Radius" }), _jsx("div", { children: "Teams" }), _jsx("div", { children: "KEV" })] }), rows.map(v => (_jsxs("div", { className: "grid grid-cols-[2fr_1fr_1fr_1.5fr_1fr_1fr] px-3.5 py-3 border-b border-slate-800 items-center last:border-b-0", children: [_jsx("div", { className: "font-semibold", children: v.name }), _jsx("div", { children: _jsx(VendorChip, { variant: v.tier, children: v.tier.replace('_', ' ').toUpperCase() }) }), _jsx("div", { children: v.breach_status === 'active_incident' ? _jsx(VendorChip, { variant: "breached", children: "BREACHED" })
+                            : v.breach_status === 'disclosed' ? _jsx(VendorChip, { variant: "disclosed", children: "DISCLOSED" })
+                                : _jsx(VendorChip, { variant: "ok", children: "OK" }) }), _jsxs("div", { children: [v.blast_radius_assets, " assets"] }), _jsx("div", { children: v.teams }), _jsx("div", { className: v.kev_count > 0 ? 'text-red-300' : '', children: v.kev_count })] }, v.id)))] }));
+}
