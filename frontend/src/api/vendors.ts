@@ -76,3 +76,38 @@ export async function mapLibraryVendor(libraryId: number, vendorId: number): Pro
     { withCredentials: true },
   )
 }
+
+export interface VendorCreateInput {
+  name: string
+  slug: string
+  website?: string | null
+  criticality?: VendorCriticality
+}
+
+export interface BlastRadius {
+  libraries: number
+  detections: number
+}
+
+export interface DeleteConflict {
+  detail: string
+  blast_radius: BlastRadius
+}
+
+export async function createVendor(input: VendorCreateInput): Promise<Vendor> {
+  const { data } = await axios.post(`${base}/vendors`, input, { withCredentials: true })
+  return data
+}
+
+export async function deleteVendor(id: number, force = false): Promise<DeleteConflict | null> {
+  try {
+    await axios.delete(`${base}/vendors/${id}`, {
+      params: force ? { force: true } : {},
+      withCredentials: true,
+    })
+    return null
+  } catch (err: any) {
+    if (err.response?.status === 409) return err.response.data as DeleteConflict
+    throw err
+  }
+}
