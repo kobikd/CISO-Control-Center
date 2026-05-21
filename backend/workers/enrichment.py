@@ -5,10 +5,11 @@ import redis.asyncio as aioredis
 
 from workers.celery_app import celery_app
 from app.config import get_settings
-from app.scanning import kev_cache, eol_cache
+from app.scanning import kev_cache, eol_cache, retire_cache as retire_cache_mod
 
 KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
 EOL_URL = "https://endoflife.date/api/{name}.json"
+RETIRE_JS_URL = "https://raw.githubusercontent.com/RetireJS/retire.js/master/repository/jsrepository-master.json"
 
 
 async def refresh_kev_feed_async(client: aioredis.Redis) -> None:
@@ -33,6 +34,14 @@ async def refresh_eol_data_async(
             except Exception:
                 continue
     await eol_cache.refresh_from_data(client, data)
+
+
+async def refresh_retire_js_db_async(client: aioredis.Redis) -> None:
+    async with httpx.AsyncClient(timeout=30) as http:
+        resp = await http.get(RETIRE_JS_URL)
+        resp.raise_for_status()
+        data = resp.json()
+    await retire_cache_mod.store_retire_db(client, data)
 
 
 def _redis_client() -> aioredis.Redis:
@@ -62,5 +71,14 @@ def refresh_eol_data():
     client = _redis_client()
     try:
         asyncio.run(refresh_eol_data_async(client, _EOL_WATCHLIST))
+    finally:
+        asyncio.run(client.aclose())
+
+
+@celery_app.task(name="workers.enrichment.refresh_retire_js_db")
+def refresh_retire_js_db():
+    client = _redis_client()
+    try:
+        asyncio.run(refresh_retire_js_db_async(client))
     finally:
         asyncio.run(client.aclose())

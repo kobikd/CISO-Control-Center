@@ -60,4 +60,11 @@ celery_app.conf.beat_schedule.update({
     },
 })
 
+celery_app.conf.beat_schedule.update({
+    "refresh-retire-js-daily": {
+        "task": "workers.enrichment.refresh_retire_js_db",
+        "schedule": crontab(minute=0, hour=4),  # 04:00 UTC daily
+    },
+})
+
 import workers.enrichment  # noqa: F401
