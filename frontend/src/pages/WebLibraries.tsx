@@ -76,8 +76,8 @@ export function WebLibraries() {
           aria-label="Search library name"
           placeholder="Search…"
           className="bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-sm text-slate-100 w-48"
-          defaultValue={filters.library_name ?? ''}
-          onBlur={e => updateParam('library_name', e.target.value)}
+          value={filters.library_name ?? ''}
+          onChange={e => updateParam('library_name', e.target.value)}
         />
         <select
           aria-label="Severity filter"
