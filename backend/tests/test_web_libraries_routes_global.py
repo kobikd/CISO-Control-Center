@@ -114,3 +114,14 @@ async def test_single_row_detail(db, admin_token, client):
 async def test_single_row_404(db, admin_token, client):
     resp = await client.get("/api/v1/web-libraries/99999", cookies={"session": admin_token})
     assert resp.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_requires_auth(db, client, monkeypatch):
+    from app.config import get_settings
+    s = get_settings()
+    monkeypatch.setattr(s, "dev_auth_bypass", False)
+    resp = await client.get("/api/v1/web-libraries")
+    assert resp.status_code in (401, 403)
+    resp2 = await client.get("/api/v1/web-libraries/1")
+    assert resp2.status_code in (401, 403)
