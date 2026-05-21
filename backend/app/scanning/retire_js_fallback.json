@@ -1,0 +1,58 @@
+{
+  "jquery": {
+    "extractors": {
+      "uri": [
+        "/jquery[/-]([0-9][0-9.a-z_\\-]+)/jquery(\\.min)?\\.js",
+        "/([0-9][0-9.a-z_\\-]+)/jquery(\\.min)?\\.js",
+        "jquery-([0-9][0-9.a-z_\\-]+)(\\.min)?\\.js"
+      ],
+      "filename": [
+        "jquery-([0-9][0-9.a-z_\\-]+)(\\.min)?\\.js"
+      ]
+    },
+    "vulnerabilities": [
+      {
+        "below": "1.9.0",
+        "severity": "medium",
+        "identifiers": {
+          "summary": "Selector interpreted as HTML in jQuery <1.9.0",
+          "CVE": ["CVE-2012-6708"]
+        },
+        "info": ["https://bugs.jquery.com/ticket/11290"]
+      },
+      {
+        "atOrAbove": "1.0.3",
+        "below": "3.5.0",
+        "severity": "medium",
+        "identifiers": {
+          "summary": "Cross-site scripting via jQuery.htmlPrefilter",
+          "CVE": ["CVE-2020-11022", "CVE-2020-11023"]
+        },
+        "info": ["https://blog.jquery.com/2020/04/10/jquery-3-5-0-released/"]
+      }
+    ]
+  },
+  "bootstrap": {
+    "extractors": {
+      "uri": [
+        "/bootstrap[/-]([0-9][0-9.a-z_\\-]+)/(?:js/)?bootstrap(\\.min)?\\.(?:js|css)",
+        "/([0-9][0-9.a-z_\\-]+)/bootstrap(\\.min)?\\.(?:js|css)"
+      ],
+      "filename": [
+        "bootstrap-([0-9][0-9.a-z_\\-]+)(\\.min)?\\.(?:js|css)"
+      ]
+    },
+    "vulnerabilities": [
+      {
+        "atOrAbove": "3.0.0",
+        "below": "3.4.0",
+        "severity": "medium",
+        "identifiers": {
+          "summary": "XSS in data-target via Bootstrap <3.4.0",
+          "CVE": ["CVE-2018-14040"]
+        },
+        "info": ["https://github.com/twbs/bootstrap/issues/26627"]
+      }
+    ]
+  }
+}
