@@ -4,10 +4,10 @@
       "uri": [
         "/jquery[/-]([0-9][0-9.a-z_\\-]+)/jquery(\\.min)?\\.js",
         "/([0-9][0-9.a-z_\\-]+)/jquery(\\.min)?\\.js",
-        "jquery-([0-9][0-9.a-z_\\-]+)(\\.min)?\\.js"
+        "jquery-([0-9][0-9.a-z_\\-]+?)(\\.min)?\\.js"
       ],
       "filename": [
-        "jquery-([0-9][0-9.a-z_\\-]+)(\\.min)?\\.js"
+        "jquery-([0-9][0-9.a-z_\\-]+?)(\\.min)?\\.js"
       ]
     },
     "vulnerabilities": [
@@ -35,8 +35,8 @@
   "bootstrap": {
     "extractors": {
       "uri": [
-        "/bootstrap[/-]([0-9][0-9.a-z_\\-]+)/(?:js/)?bootstrap(\\.min)?\\.(?:js|css)",
-        "/([0-9][0-9.a-z_\\-]+)/bootstrap(\\.min)?\\.(?:js|css)"
+        "/bootstrap[/-]([0-9][0-9.a-z_\\-]+)/(?:(?:js|css)/)?bootstrap(\\.min)?\\.(?:js|css)",
+        "/([0-9][0-9.a-z_\\-]+)/(?:(?:js|css)/)?bootstrap(\\.min)?\\.(?:js|css)"
       ],
       "filename": [
         "bootstrap-([0-9][0-9.a-z_\\-]+)(\\.min)?\\.(?:js|css)"
