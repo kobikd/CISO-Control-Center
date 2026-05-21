@@ -1,11 +1,12 @@
 from __future__ import annotations
 import asyncio
 import logging
+import os
 import socket
 import ssl
 from dataclasses import dataclass, field
 from datetime import datetime
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urljoin
 
 import httpx
 from bs4 import BeautifulSoup, SoupStrainer
@@ -14,12 +15,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.detection import DetectionSignalType, VendorDetection
 from app.models.vendor import Vendor, VendorCriticality
-from app.models.asset import Asset, AssetType, ScanJob, ScanJobStatus
+from app.models.asset import Asset, AssetType, ScanJob, ScanJobStatus, ScanPageResult
 from app.scanning.fingerprint_loader import FingerprintEntry, CompiledSignal, load_default
+
+from app.config import get_settings as _get_settings
+SCREENSHOTS_DIR = _get_settings().screenshots_dir
 
 log = logging.getLogger(__name__)
 
 _STRAINER = SoupStrainer(["script", "link"])
+_ANCHOR_STRAINER = SoupStrainer("a")
 
 
 @dataclass(frozen=True)
@@ -79,11 +84,239 @@ def _extract_cn(issuer_rdns) -> str | None:
     return cn or org
 
 
-def parse_html_assets(body: str) -> tuple[list[str], list[str]]:
+def parse_html_assets(body: str) -> tuple[list[str], list[str], dict[str, bool]]:
     soup = BeautifulSoup(body, "lxml", parse_only=_STRAINER)
-    scripts = [s.get("src") for s in soup.find_all("script") if s.get("src")]
-    links = [ln.get("href") for ln in soup.find_all("link") if ln.get("href")]
-    return scripts, links
+    scripts: list[str] = []
+    links: list[str] = []
+    sri: dict[str, bool] = {}
+    for s in soup.find_all("script"):
+        src = s.get("src")
+        if not src:
+            continue
+        scripts.append(src)
+        sri[src] = bool((s.get("integrity") or "").strip())
+    for ln in soup.find_all("link"):
+        href = ln.get("href")
+        if not href:
+            continue
+        links.append(href)
+        sri[href] = bool((ln.get("integrity") or "").strip())
+    return scripts, links, sri
+
+
+def extract_navigation_links(body: str, page_url: str) -> list[str]:
+    """Return absolute URLs from <a href> tags in body."""
+    soup = BeautifulSoup(body, "lxml", parse_only=_ANCHOR_STRAINER)
+    result: list[str] = []
+    for a in soup.find_all("a", href=True):
+        href = a["href"].strip()
+        if not href or href.startswith(("#", "javascript:", "mailto:", "tel:")):
+            continue
+        result.append(urljoin(page_url, href))
+    return result
+
+
+def filter_crawlable_urls(links: list[str], base_url: str, max_pages: int = 5) -> list[str]:
+    """Keep URLs on the same host or its subdomains, deduped, up to max_pages."""
+    base = urlsplit(base_url)
+    base_host = (base.hostname or "").lower().removeprefix("www.")
+
+    seen: set[str] = {base_url}
+    result: list[str] = []
+    for link in links:
+        parts = urlsplit(link)
+        if parts.scheme not in ("http", "https"):
+            continue
+        host = (parts.hostname or "").lower().removeprefix("www.")
+        if host != base_host and not host.endswith("." + base_host):
+            continue
+        normalized = f"{parts.scheme}://{parts.netloc}{parts.path or '/'}"
+        if normalized not in seen:
+            seen.add(normalized)
+            result.append(normalized)
+            if len(result) >= max_pages:
+                break
+    return result
+
+
+_SUBDOMAIN_WORDLIST = [
+    "www", "mail", "remote", "blog", "webmail", "server", "ns1", "ns2",
+    "smtp", "secure", "vpn", "m", "shop", "ftp", "mail2", "test", "portal",
+    "ns", "ww1", "host", "support", "dev", "web", "bbs", "wap", "admin",
+    "forum", "news", "app", "api", "staging", "prod", "beta", "old", "new",
+    "mobile", "static", "cdn", "media", "images", "img", "docs", "help",
+    "kb", "status", "monitor", "login", "auth", "sso", "id", "account",
+    "accounts", "my", "git", "gitlab", "github", "jira", "confluence",
+    "wiki", "intranet", "internal", "corp", "office", "vpn2", "remote2",
+    "citrix", "rdp", "owa", "autodiscover", "mx", "smtp2", "pop", "imap",
+]
+
+
+async def _resolve(hostname: str) -> bool:
+    """Return True if hostname resolves via DNS."""
+    try:
+        await asyncio.to_thread(socket.getaddrinfo, hostname, None)
+        return True
+    except OSError:
+        return False
+
+
+async def _brute_force_subdomains(base_domain: str) -> list[str]:
+    """Try common subdomain prefixes via DNS and return those that resolve."""
+    candidates = [f"{prefix}.{base_domain}" for prefix in _SUBDOMAIN_WORDLIST]
+    results = await asyncio.gather(*[_resolve(c) for c in candidates])
+    return [f"https://{c}" for c, ok in zip(candidates, results) if ok]
+
+
+async def _probes_http(http: httpx.AsyncClient, url: str) -> bool:
+    """Return True if the host actually responds to an HTTP request (any status is fine)."""
+    try:
+        await http.head(url, follow_redirects=True, timeout=5.0)
+        return True
+    except Exception:
+        return False
+
+
+async def discover_all_subdomains(http: httpx.AsyncClient, base_url: str) -> list[str]:
+    """Discover subdomains via CT logs + DNS wordlist; HTTP-probe each before returning."""
+    hostname = (urlsplit(base_url).hostname or "").lower().removeprefix("www.")
+    if not hostname:
+        return []
+    ct, dns = await asyncio.gather(
+        fetch_ct_subdomains(http, base_url),
+        _brute_force_subdomains(hostname),
+    )
+    seen: set[str] = set()
+    candidates: list[str] = []
+    for url in ct + dns:
+        if url not in seen:
+            seen.add(url)
+            candidates.append(url)
+
+    probes = await asyncio.gather(*[_probes_http(http, u) for u in candidates])
+    reachable = [u for u, ok in zip(candidates, probes) if ok]
+    log.info("subdomain_discovery domain=%s ct=%d dns=%d candidates=%d reachable=%d",
+             hostname, len(ct), len(dns), len(candidates), len(reachable))
+    return reachable
+
+
+async def fetch_ct_subdomains(http: httpx.AsyncClient, base_url: str) -> list[str]:
+    """Query crt.sh Certificate Transparency logs and return verified https:// subdomain URLs."""
+    hostname = (urlsplit(base_url).hostname or "").lower().removeprefix("www.")
+    if not hostname:
+        return []
+
+    # Build URL with a raw request to avoid httpx percent-encoding the % wildcard
+    crt_url = httpx.URL(f"https://crt.sh/").copy_with(raw_path=f"/?q=%.{hostname}&output=json".encode())
+    try:
+        resp = await http.get(crt_url, headers={"Accept": "application/json"}, timeout=30.0)
+        if resp.status_code != 200:
+            log.warning("ct_lookup_failed domain=%s status=%s", hostname, resp.status_code)
+            return []
+        data = resp.json()
+    except Exception as exc:
+        log.warning("ct_lookup_failed domain=%s err=%s", hostname, exc)
+        return []
+
+    seen: set[str] = set()
+    candidates: list[str] = []
+    for entry in data:
+        for name in entry.get("name_value", "").split("\n"):
+            name = name.strip().lower()
+            if not name or name.startswith("*") or name == hostname:
+                continue
+            if not name.endswith("." + hostname):
+                continue
+            if name in seen:
+                continue
+            seen.add(name)
+            candidates.append(name)
+
+    log.info("ct_lookup domain=%s raw_candidates=%d", hostname, len(candidates))
+    verified: list[str] = []
+    for name in candidates:
+        if await _resolve(name):
+            verified.append(f"https://{name}")
+    log.info("ct_lookup domain=%s verified=%d", hostname, len(verified))
+    return verified
+
+
+def _screenshot_path(scan_job_id: int, index: int) -> str:
+    dir_path = os.path.join(SCREENSHOTS_DIR, str(scan_job_id))
+    os.makedirs(dir_path, exist_ok=True)
+    return os.path.join(dir_path, f"{index:03d}.png")
+
+
+async def fetch_with_playwright(url: str, dest_path: str) -> tuple[list[str], bool]:
+    """Load url in headless Chromium, intercept script network requests, take screenshot.
+
+    Returns (dynamic_script_urls, screenshot_saved). Uses networkidle so GTM-injected
+    scripts (Taboola, pixels, etc.) are captured even though they are absent from
+    the raw HTML the httpx fetch sees.
+    """
+    try:
+        from playwright.async_api import async_playwright
+    except ImportError:
+        log.warning("playwright not installed — skipping dynamic fetch for %s", url)
+        return [], False
+
+    def _norm(url: str) -> str:
+        # Keep only scheme+netloc+path; query params are unique per request and
+        # are too long to store, while the patterns only ever match on the base path.
+        p = urlsplit(url)
+        return f"{p.scheme}://{p.netloc}{p.path}"
+
+    script_urls: list[str] = []
+    try:
+        async with async_playwright() as pw:
+            browser = await pw.chromium.launch(args=[
+                "--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage",
+            ])
+            ctx = await browser.new_context(viewport={"width": 1280, "height": 800})
+            page = await ctx.new_page()
+            page.on("request", lambda r: script_urls.append(_norm(r.url)) if r.resource_type == "script" else None)
+            await page.goto(url, wait_until="networkidle", timeout=20000)
+            await page.screenshot(path=dest_path, full_page=False)
+            await browser.close()
+        log.info("playwright_fetch url=%s dynamic_scripts=%d screenshot=%s", url, len(script_urls), dest_path)
+        return script_urls, True
+    except Exception as exc:
+        log.warning("playwright_fetch_failed url=%s err=%s", url, exc)
+        return script_urls, os.path.exists(dest_path)
+
+
+def _merge_dynamic_scripts(obs: RawObservation, dynamic_scripts: list[str]) -> RawObservation:
+    if not dynamic_scripts:
+        return obs
+    merged = list({*obs.script_srcs, *dynamic_scripts})
+    return RawObservation(
+        headers=obs.headers,
+        tls_issuer=obs.tls_issuer,
+        script_srcs=merged,
+        link_hrefs=obs.link_hrefs,
+        cookie_names=obs.cookie_names,
+    )
+
+
+async def _persist_page_result(
+    db: AsyncSession,
+    scan_job_id: int,
+    url: str,
+    http_status: int | None,
+    detections_count: int,
+    screenshot_path: str | None,
+    error: str | None,
+) -> None:
+    db.add(ScanPageResult(
+        scan_job_id=scan_job_id,
+        url=url,
+        http_status=http_status,
+        detections_count=detections_count,
+        screenshot_path=screenshot_path,
+        error=error,
+        scanned_at=datetime.utcnow(),
+    ))
+    await db.commit()
 
 
 def _cookie_names_from_headers(headers: httpx.Headers) -> list[str]:
@@ -103,7 +336,7 @@ def build_observation_from_response(
 ) -> RawObservation:
     headers: list[tuple[str, str]] = list(resp.headers.multi_items())
     body = resp.text or ""
-    scripts, links = parse_html_assets(body) if body else ([], [])
+    scripts, links, _sri = parse_html_assets(body) if body else ([], [], {})
     cookies = _cookie_names_from_headers(resp.headers)
     return RawObservation(
         headers=headers,
@@ -187,13 +420,14 @@ async def persist_detections(
         if not meta:
             continue
         vendor_id = await _ensure_vendor(db, d.vendor_slug, meta[0], meta[1])
+        signal_value = d.signal_value[:500]
 
         existing = (await db.execute(
             select(VendorDetection).where(
                 VendorDetection.asset_id == asset_id,
                 VendorDetection.vendor_id == vendor_id,
                 VendorDetection.signal_type == d.signal_type,
-                VendorDetection.signal_value == d.signal_value,
+                VendorDetection.signal_value == signal_value,
             )
         )).scalar_one_or_none()
         if existing:
@@ -205,7 +439,7 @@ async def persist_detections(
         else:
             db.add(VendorDetection(
                 asset_id=asset_id, vendor_id=vendor_id,
-                signal_type=d.signal_type, signal_value=d.signal_value,
+                signal_type=d.signal_type, signal_value=signal_value,
                 first_seen_at=now, last_seen_at=now,
             ))
     await db.commit()
@@ -254,13 +488,70 @@ async def run_web_recon_async(
         if not url:
             raise ValueError("asset.url is empty")
 
-        resp = await http.get(url, follow_redirects=True, timeout=10.0,
-                              headers={"User-Agent": "CCC-Recon/0.1"})
-        tls_issuer = await fetch_tls_issuer(url)
-        obs = build_observation_from_response(resp, tls_issuer)
+        ua = {"User-Agent": "CCC-Recon/0.1"}
         fps = _fingerprints()
-        detections = match_fingerprints(obs, fps)
-        await persist_detections(db, asset_id=asset_id, detections=detections,
+        all_detections: list[Detection] = []
+
+        # ── main page ─────────────────────────────────────────────────────────
+        resp = await http.get(url, follow_redirects=True, timeout=10.0, headers=ua)
+        tls_issuer = await fetch_tls_issuer(url)
+        obs_static = build_observation_from_response(resp, tls_issuer)
+
+        shot_path = _screenshot_path(scan_job_id, 0)
+        dynamic_scripts, shot_ok = await fetch_with_playwright(str(resp.url), shot_path)
+        obs = _merge_dynamic_scripts(obs_static, dynamic_scripts)
+        main_dets = match_fingerprints(obs, fps)
+        all_detections.extend(main_dets)
+
+        await _persist_page_result(
+            db, scan_job_id, str(resp.url),
+            resp.status_code, len(main_dets),
+            shot_path if shot_ok else None, None,
+        )
+        log.info("scanned main_page url=%s status=%s detections=%d dynamic_scripts=%d",
+                 resp.url, resp.status_code, len(main_dets), len(dynamic_scripts))
+
+        # ── subpages / subdomains ─────────────────────────────────────────────
+        extra_urls = filter_crawlable_urls(
+            extract_navigation_links(resp.text or "", str(resp.url)),
+            url, max_pages=5,
+        )
+        tls_cache: dict[str, str | None] = {urlsplit(url).hostname or "": tls_issuer}
+
+        for idx, extra_url in enumerate(extra_urls, 1):
+            try:
+                extra_resp = await http.get(extra_url, follow_redirects=True, timeout=10.0, headers=ua)
+                extra_host = urlsplit(extra_url).hostname or ""
+                if extra_host not in tls_cache:
+                    tls_cache[extra_host] = await fetch_tls_issuer(extra_url)
+                extra_obs_static = build_observation_from_response(extra_resp, tls_cache[extra_host])
+
+                shot_path = _screenshot_path(scan_job_id, idx)
+                dyn_scripts, shot_ok = await fetch_with_playwright(str(extra_resp.url), shot_path)
+                extra_obs = _merge_dynamic_scripts(extra_obs_static, dyn_scripts)
+                page_dets = match_fingerprints(extra_obs, fps)
+                all_detections.extend(page_dets)
+
+                await _persist_page_result(
+                    db, scan_job_id, str(extra_resp.url),
+                    extra_resp.status_code, len(page_dets),
+                    shot_path if shot_ok else None, None,
+                )
+                log.info("crawled_page url=%s status=%s detections=%d dynamic_scripts=%d",
+                         extra_url, extra_resp.status_code, len(page_dets), len(dyn_scripts))
+            except Exception as exc:
+                log.warning("subpage_fetch_failed url=%s err=%s", extra_url, exc)
+                await _persist_page_result(db, scan_job_id, extra_url, None, 0, None, str(exc))
+
+        # ── deduplicate by (vendor, signal_type, signal_value) ───────────────
+        seen: set[tuple[str, DetectionSignalType, str]] = set()
+        unique_detections = [
+            d for d in all_detections
+            if not (key := (d.vendor_slug, d.signal_type, d.signal_value)) in seen
+            and not seen.add(key)  # type: ignore[func-returns-value]
+        ]
+
+        await persist_detections(db, asset_id=asset_id, detections=unique_detections,
                                  slug_to_meta=_slug_meta(fps))
 
         asset.last_scan_at = datetime.utcnow()

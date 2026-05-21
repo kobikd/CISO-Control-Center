@@ -30,7 +30,7 @@ def test_parse_html_assets_extracts_script_and_link():
       <script src="//cdn.segment.com/analytics.js"></script>
     </body></html>
     """
-    scripts, links = parse_html_assets(html)
+    scripts, links, _ = parse_html_assets(html)
     assert "https://js.stripe.com/v3" in scripts
     assert "//cdn.segment.com/analytics.js" in scripts
     assert "https://cdn.example.com/x.css" in links
