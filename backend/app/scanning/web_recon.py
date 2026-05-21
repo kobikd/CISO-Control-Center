@@ -505,79 +505,81 @@ async def run_web_recon_async(
         web_lib_matches_per_page: list[tuple[int, list]] = []
 
         redis_client = _make_redis()
-        retire_db = await get_retire_db(redis_client)
-        asset_host = (urlsplit(url).hostname or "").lower().removeprefix("www.")
+        try:
+            retire_db = await get_retire_db(redis_client)
+            asset_host = (urlsplit(url).hostname or "").lower().removeprefix("www.")
 
-        # ── main page ─────────────────────────────────────────────────────────
-        resp = await http.get(url, follow_redirects=True, timeout=10.0, headers=ua)
-        tls_issuer = await fetch_tls_issuer(url)
-        obs_static, sri = build_observation_from_response(resp, tls_issuer)
+            # ── main page ─────────────────────────────────────────────────────────
+            resp = await http.get(url, follow_redirects=True, timeout=10.0, headers=ua)
+            tls_issuer = await fetch_tls_issuer(url)
+            obs_static, sri = build_observation_from_response(resp, tls_issuer)
 
-        shot_path = _screenshot_path(scan_job_id, 0)
-        dynamic_scripts, shot_ok = await fetch_with_playwright(str(resp.url), shot_path)
-        obs = _merge_dynamic_scripts(obs_static, dynamic_scripts)
-        main_dets = match_fingerprints(obs, fps)
-        all_detections.extend(main_dets)
+            shot_path = _screenshot_path(scan_job_id, 0)
+            dynamic_scripts, shot_ok = await fetch_with_playwright(str(resp.url), shot_path)
+            obs = _merge_dynamic_scripts(obs_static, dynamic_scripts)
+            main_dets = match_fingerprints(obs, fps)
+            all_detections.extend(main_dets)
 
-        page_id = await _persist_page_result(
-            db, scan_job_id, str(resp.url),
-            resp.status_code, len(main_dets),
-            shot_path if shot_ok else None, None,
-        )
-        web_lib_matches_per_page.append(
-            (page_id, match_web_libraries(obs, asset_host, sri, retire_db))
-        )
-        log.info("scanned main_page url=%s status=%s detections=%d dynamic_scripts=%d",
-                 resp.url, resp.status_code, len(main_dets), len(dynamic_scripts))
+            page_id = await _persist_page_result(
+                db, scan_job_id, str(resp.url),
+                resp.status_code, len(main_dets),
+                shot_path if shot_ok else None, None,
+            )
+            web_lib_matches_per_page.append(
+                (page_id, match_web_libraries(obs, asset_host, sri, retire_db))
+            )
+            log.info("scanned main_page url=%s status=%s detections=%d dynamic_scripts=%d",
+                     resp.url, resp.status_code, len(main_dets), len(dynamic_scripts))
 
-        # ── subpages / subdomains ─────────────────────────────────────────────
-        extra_urls = filter_crawlable_urls(
-            extract_navigation_links(resp.text or "", str(resp.url)),
-            url, max_pages=5,
-        )
-        tls_cache: dict[str, str | None] = {urlsplit(url).hostname or "": tls_issuer}
+            # ── subpages / subdomains ─────────────────────────────────────────────
+            extra_urls = filter_crawlable_urls(
+                extract_navigation_links(resp.text or "", str(resp.url)),
+                url, max_pages=5,
+            )
+            tls_cache: dict[str, str | None] = {urlsplit(url).hostname or "": tls_issuer}
 
-        for idx, extra_url in enumerate(extra_urls, 1):
-            try:
-                extra_resp = await http.get(extra_url, follow_redirects=True, timeout=10.0, headers=ua)
-                extra_host = urlsplit(extra_url).hostname or ""
-                if extra_host not in tls_cache:
-                    tls_cache[extra_host] = await fetch_tls_issuer(extra_url)
-                extra_obs_static, extra_sri = build_observation_from_response(extra_resp, tls_cache[extra_host])
+            for idx, extra_url in enumerate(extra_urls, 1):
+                try:
+                    extra_resp = await http.get(extra_url, follow_redirects=True, timeout=10.0, headers=ua)
+                    extra_host = urlsplit(extra_url).hostname or ""
+                    if extra_host not in tls_cache:
+                        tls_cache[extra_host] = await fetch_tls_issuer(extra_url)
+                    extra_obs_static, extra_sri = build_observation_from_response(extra_resp, tls_cache[extra_host])
 
-                shot_path = _screenshot_path(scan_job_id, idx)
-                dyn_scripts, shot_ok = await fetch_with_playwright(str(extra_resp.url), shot_path)
-                extra_obs = _merge_dynamic_scripts(extra_obs_static, dyn_scripts)
-                page_dets = match_fingerprints(extra_obs, fps)
-                all_detections.extend(page_dets)
+                    shot_path = _screenshot_path(scan_job_id, idx)
+                    dyn_scripts, shot_ok = await fetch_with_playwright(str(extra_resp.url), shot_path)
+                    extra_obs = _merge_dynamic_scripts(extra_obs_static, dyn_scripts)
+                    page_dets = match_fingerprints(extra_obs, fps)
+                    all_detections.extend(page_dets)
 
-                page_id = await _persist_page_result(
-                    db, scan_job_id, str(extra_resp.url),
-                    extra_resp.status_code, len(page_dets),
-                    shot_path if shot_ok else None, None,
-                )
-                web_lib_matches_per_page.append(
-                    (page_id, match_web_libraries(extra_obs, asset_host, extra_sri, retire_db))
-                )
-                log.info("crawled_page url=%s status=%s detections=%d dynamic_scripts=%d",
-                         extra_url, extra_resp.status_code, len(page_dets), len(dyn_scripts))
-            except Exception as exc:
-                log.warning("subpage_fetch_failed url=%s err=%s", extra_url, exc)
-                await _persist_page_result(db, scan_job_id, extra_url, None, 0, None, str(exc))
+                    page_id = await _persist_page_result(
+                        db, scan_job_id, str(extra_resp.url),
+                        extra_resp.status_code, len(page_dets),
+                        shot_path if shot_ok else None, None,
+                    )
+                    web_lib_matches_per_page.append(
+                        (page_id, match_web_libraries(extra_obs, asset_host, extra_sri, retire_db))
+                    )
+                    log.info("crawled_page url=%s status=%s detections=%d dynamic_scripts=%d",
+                             extra_url, extra_resp.status_code, len(page_dets), len(dyn_scripts))
+                except Exception as exc:
+                    log.warning("subpage_fetch_failed url=%s err=%s", extra_url, exc)
+                    await _persist_page_result(db, scan_job_id, extra_url, None, 0, None, str(exc))
 
-        # ── deduplicate by (vendor, signal_type, signal_value) ───────────────
-        seen: set[tuple[str, DetectionSignalType, str]] = set()
-        unique_detections = [
-            d for d in all_detections
-            if not (key := (d.vendor_slug, d.signal_type, d.signal_value)) in seen
-            and not seen.add(key)  # type: ignore[func-returns-value]
-        ]
+            # ── deduplicate by (vendor, signal_type, signal_value) ───────────────
+            seen: set[tuple[str, DetectionSignalType, str]] = set()
+            unique_detections = [
+                d for d in all_detections
+                if not (key := (d.vendor_slug, d.signal_type, d.signal_value)) in seen
+                and not seen.add(key)  # type: ignore[func-returns-value]
+            ]
 
-        await persist_detections(db, asset_id=asset_id, detections=unique_detections,
-                                 slug_to_meta=_slug_meta(fps))
+            await persist_detections(db, asset_id=asset_id, detections=unique_detections,
+                                     slug_to_meta=_slug_meta(fps))
 
-        await persist_web_libraries(db, asset_id, web_lib_matches_per_page, retire_db)
-        await redis_client.aclose()
+            await persist_web_libraries(db, asset_id, web_lib_matches_per_page, retire_db)
+        finally:
+            await redis_client.aclose()
 
         asset.last_scan_at = datetime.utcnow()
         job.status = ScanJobStatus.done
