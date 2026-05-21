@@ -4,6 +4,8 @@ import re
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
+from packaging.version import InvalidVersion, Version
+
 log = logging.getLogger(__name__)
 
 
@@ -72,4 +74,96 @@ def match_web_libraries(
                 is_self_hosted=_host_matches(url, asset_host),
             ))
             break  # one library per URL
+    return out
+
+
+@dataclass(frozen=True)
+class ResolvedVuln:
+    identifier: str
+    severity: str           # "low" | "medium" | "high" | "critical"
+    summary: str
+    info_url: str | None
+
+
+def _parse(v: str) -> Version | None:
+    try:
+        return Version(v)
+    except (InvalidVersion, TypeError):
+        return None
+
+
+def _version_in_range(version: Version, entry: dict) -> bool:
+    """Mirror Retire.js range semantics: atOrAbove inclusive, below exclusive, atOrBelow inclusive."""
+    lo = entry.get("atOrAbove")
+    below = entry.get("below")
+    at_or_below = entry.get("atOrBelow")
+    if lo is not None:
+        lo_v = _parse(lo)
+        if lo_v is None or version < lo_v:
+            return False
+    if below is not None:
+        b_v = _parse(below)
+        if b_v is None or version >= b_v:
+            return False
+    if at_or_below is not None:
+        ab_v = _parse(at_or_below)
+        if ab_v is None or version > ab_v:
+            return False
+    # An entry with no bounds matches anything (Retire.js sometimes uses this).
+    return True
+
+
+def _pick_identifier(entry: dict, idx: int) -> str:
+    identifiers = entry.get("identifiers") or {}
+    cves = identifiers.get("CVE") or []
+    if cves:
+        return cves[0]
+    for key in ("issue", "bug", "PR", "summary"):
+        val = identifiers.get(key)
+        if isinstance(val, str) and val:
+            return val[:50]
+    return f"RETIRE-{idx}"
+
+
+def _pick_summary(entry: dict) -> str:
+    identifiers = entry.get("identifiers") or {}
+    summary = identifiers.get("summary")
+    if isinstance(summary, str) and summary:
+        return summary[:500]
+    return "(no summary)"
+
+
+def _pick_info_url(entry: dict) -> str | None:
+    info = entry.get("info") or []
+    if info and isinstance(info[0], str):
+        return info[0][:500]
+    return None
+
+
+_VALID_SEVERITIES = {"low", "medium", "high", "critical"}
+
+
+def resolve_vulnerabilities(library_name: str, version: str | None, db: dict) -> list[ResolvedVuln]:
+    if version is None:
+        return []
+    lib_entry = db.get(library_name) or db.get(library_name.lower())
+    if not lib_entry:
+        return []
+    v = _parse(version)
+    if v is None:
+        log.warning("retire_js_unparseable_version lib=%s version=%s", library_name, version)
+        return []
+    out: list[ResolvedVuln] = []
+    for idx, entry in enumerate(lib_entry.get("vulnerabilities") or []):
+        if not _version_in_range(v, entry):
+            continue
+        severity = (entry.get("severity") or "medium").lower()
+        if severity not in _VALID_SEVERITIES:
+            severity = "medium"
+        out.append(ResolvedVuln(
+            identifier=_pick_identifier(entry, idx),
+            severity=severity,
+            summary=_pick_summary(entry),
+            info_url=_pick_info_url(entry),
+        ))
     return out
