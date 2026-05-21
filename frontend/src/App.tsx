@@ -6,6 +6,7 @@ import { Dashboard } from './pages/Dashboard'
 import { Assets } from './pages/Assets'
 import { Vendors } from './pages/Vendors'
 import { Dependencies } from './pages/Dependencies'
+import { WebLibraries } from './pages/WebLibraries'
 import { Intel } from './pages/Intel'
 import { Settings } from './pages/Settings'
 
@@ -32,6 +33,7 @@ export function App() {
         <Route path="assets" element={<Assets />} />
         <Route path="vendors" element={<Vendors />} />
         <Route path="dependencies" element={<Dependencies />} />
+        <Route path="web-libraries" element={<WebLibraries />} />
         <Route path="intel" element={<Intel />} />
         <Route path="settings" element={<Settings />} />
       </Route>

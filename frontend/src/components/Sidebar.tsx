@@ -6,6 +6,7 @@ const navItems = [
   { to: '/assets',       label: 'Assets',       icon: '◈' },
   { to: '/vendors',      label: 'Vendors',      icon: '◉' },
   { to: '/dependencies', label: 'Dependencies', icon: '⬡' },
+  { to: '/web-libraries', label: 'Web Libraries', icon: '◐' },
   { to: '/intel',        label: 'Intel Hub',    icon: '◎' },
   { to: '/settings',     label: 'Settings',     icon: '⚙' },
 ]
