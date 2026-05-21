@@ -1,0 +1,172 @@
+# Curated repo + homepage links for libraries Retire.js identifies.
+# Keyed by Retire.js library name (lowercase). Extend as new libs are seen.
+
+- name: jquery
+  display_name: jQuery
+  repository: https://github.com/jquery/jquery
+  homepage: https://jquery.com
+
+- name: jquery-ui
+  display_name: jQuery UI
+  repository: https://github.com/jquery/jquery-ui
+  homepage: https://jqueryui.com
+
+- name: react
+  display_name: React
+  repository: https://github.com/facebook/react
+  homepage: https://react.dev
+
+- name: react-dom
+  display_name: React DOM
+  repository: https://github.com/facebook/react
+  homepage: https://react.dev
+
+- name: angular
+  display_name: AngularJS
+  repository: https://github.com/angular/angular.js
+  homepage: https://angularjs.org
+
+- name: angularjs
+  display_name: AngularJS
+  repository: https://github.com/angular/angular.js
+  homepage: https://angularjs.org
+
+- name: vue
+  display_name: Vue.js
+  repository: https://github.com/vuejs/vue
+  homepage: https://vuejs.org
+
+- name: bootstrap
+  display_name: Bootstrap
+  repository: https://github.com/twbs/bootstrap
+  homepage: https://getbootstrap.com
+
+- name: lodash
+  display_name: Lodash
+  repository: https://github.com/lodash/lodash
+  homepage: https://lodash.com
+
+- name: underscore.js
+  display_name: Underscore.js
+  repository: https://github.com/jashkenas/underscore
+  homepage: https://underscorejs.org
+
+- name: moment.js
+  display_name: Moment.js
+  repository: https://github.com/moment/moment
+  homepage: https://momentjs.com
+
+- name: backbone.js
+  display_name: Backbone.js
+  repository: https://github.com/jashkenas/backbone
+  homepage: https://backbonejs.org
+
+- name: ember
+  display_name: Ember.js
+  repository: https://github.com/emberjs/ember.js
+  homepage: https://emberjs.com
+
+- name: d3
+  display_name: D3.js
+  repository: https://github.com/d3/d3
+  homepage: https://d3js.org
+
+- name: handlebars.js
+  display_name: Handlebars.js
+  repository: https://github.com/handlebars-lang/handlebars.js
+  homepage: https://handlebarsjs.com
+
+- name: mustache.js
+  display_name: Mustache.js
+  repository: https://github.com/janl/mustache.js
+  homepage: https://mustache.github.io
+
+- name: knockout
+  display_name: Knockout.js
+  repository: https://github.com/knockout/knockout
+  homepage: https://knockoutjs.com
+
+- name: prototypejs
+  display_name: Prototype.js
+  repository: https://github.com/prototypejs/prototype
+  homepage: http://prototypejs.org
+
+- name: mootools
+  display_name: MooTools
+  repository: https://github.com/mootools/mootools-core
+  homepage: https://mootools.net
+
+- name: dojo
+  display_name: Dojo Toolkit
+  repository: https://github.com/dojo/dojo
+  homepage: https://dojotoolkit.org
+
+- name: yui
+  display_name: YUI
+  repository: https://github.com/yui/yui3
+  homepage: https://yuilibrary.com
+
+- name: extjs
+  display_name: Ext JS
+  repository: null
+  homepage: https://www.sencha.com/products/extjs/
+
+- name: tinymce
+  display_name: TinyMCE
+  repository: https://github.com/tinymce/tinymce
+  homepage: https://www.tiny.cloud
+
+- name: ckeditor
+  display_name: CKEditor
+  repository: https://github.com/ckeditor/ckeditor4
+  homepage: https://ckeditor.com
+
+- name: dompurify
+  display_name: DOMPurify
+  repository: https://github.com/cure53/DOMPurify
+  homepage: https://github.com/cure53/DOMPurify
+
+- name: marked
+  display_name: Marked
+  repository: https://github.com/markedjs/marked
+  homepage: https://marked.js.org
+
+- name: highlight.js
+  display_name: highlight.js
+  repository: https://github.com/highlightjs/highlight.js
+  homepage: https://highlightjs.org
+
+- name: prismjs
+  display_name: Prism.js
+  repository: https://github.com/PrismJS/prism
+  homepage: https://prismjs.com
+
+- name: select2
+  display_name: Select2
+  repository: https://github.com/select2/select2
+  homepage: https://select2.org
+
+- name: chart.js
+  display_name: Chart.js
+  repository: https://github.com/chartjs/Chart.js
+  homepage: https://www.chartjs.org
+
+- name: swiper
+  display_name: Swiper
+  repository: https://github.com/nolimits4web/swiper
+  homepage: https://swiperjs.com
+
+- name: axios
+  display_name: Axios
+  repository: https://github.com/axios/axios
+  homepage: https://axios-http.com
+
+- name: ag-grid
+  display_name: AG Grid
+  repository: https://github.com/ag-grid/ag-grid
+  homepage: https://www.ag-grid.com
+
+- name: socket.io
+  display_name: Socket.IO
+  repository: https://github.com/socketio/socket.io-client
+  homepage: https://socket.io
