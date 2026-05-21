@@ -306,8 +306,8 @@ async def _persist_page_result(
     detections_count: int,
     screenshot_path: str | None,
     error: str | None,
-) -> None:
-    db.add(ScanPageResult(
+) -> int:
+    page = ScanPageResult(
         scan_job_id=scan_job_id,
         url=url,
         http_status=http_status,
@@ -315,8 +315,11 @@ async def _persist_page_result(
         screenshot_path=screenshot_path,
         error=error,
         scanned_at=datetime.utcnow(),
-    ))
+    )
+    db.add(page)
     await db.commit()
+    await db.refresh(page)
+    return page.id
 
 
 def _cookie_names_from_headers(headers: httpx.Headers) -> list[str]:
