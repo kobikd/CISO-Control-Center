@@ -18,7 +18,10 @@ from app.models.vendor import Vendor, VendorCriticality
 from app.models.asset import Asset, AssetType, ScanJob, ScanJobStatus, ScanPageResult
 from app.scanning.fingerprint_loader import FingerprintEntry, CompiledSignal, load_default
 
+import redis.asyncio as aioredis
 from app.config import get_settings as _get_settings
+from app.scanning.web_libraries import match_web_libraries, persist_web_libraries
+from app.scanning.retire_cache import get_retire_db
 SCREENSHOTS_DIR = _get_settings().screenshots_dir
 
 log = logging.getLogger(__name__)
@@ -82,6 +85,10 @@ def _extract_cn(issuer_rdns) -> str | None:
             elif k == "organizationName" and org is None:
                 org = v
     return cn or org
+
+
+def _make_redis() -> aioredis.Redis:
+    return aioredis.from_url(_get_settings().redis_url, decode_responses=True)
 
 
 def parse_html_assets(body: str) -> tuple[list[str], list[str], dict[str, bool]]:
@@ -336,18 +343,19 @@ def _cookie_names_from_headers(headers: httpx.Headers) -> list[str]:
 def build_observation_from_response(
     resp: httpx.Response,
     tls_issuer: str | None,
-) -> RawObservation:
+) -> tuple[RawObservation, dict[str, bool]]:
     headers: list[tuple[str, str]] = list(resp.headers.multi_items())
     body = resp.text or ""
-    scripts, links, _sri = parse_html_assets(body) if body else ([], [], {})
+    scripts, links, sri = parse_html_assets(body) if body else ([], [], {})
     cookies = _cookie_names_from_headers(resp.headers)
-    return RawObservation(
+    obs = RawObservation(
         headers=headers,
         tls_issuer=tls_issuer,
         script_srcs=scripts,
         link_hrefs=links,
         cookie_names=cookies,
     )
+    return obs, sri
 
 
 def _fetch_tls_issuer_blocking(host: str, port: int = 443, timeout: float = 5.0) -> str | None:
@@ -494,11 +502,16 @@ async def run_web_recon_async(
         ua = {"User-Agent": "CCC-Recon/0.1"}
         fps = _fingerprints()
         all_detections: list[Detection] = []
+        web_lib_matches_per_page: list[tuple[int, list]] = []
+
+        redis_client = _make_redis()
+        retire_db = await get_retire_db(redis_client)
+        asset_host = (urlsplit(url).hostname or "").lower().removeprefix("www.")
 
         # ── main page ─────────────────────────────────────────────────────────
         resp = await http.get(url, follow_redirects=True, timeout=10.0, headers=ua)
         tls_issuer = await fetch_tls_issuer(url)
-        obs_static = build_observation_from_response(resp, tls_issuer)
+        obs_static, sri = build_observation_from_response(resp, tls_issuer)
 
         shot_path = _screenshot_path(scan_job_id, 0)
         dynamic_scripts, shot_ok = await fetch_with_playwright(str(resp.url), shot_path)
@@ -506,10 +519,13 @@ async def run_web_recon_async(
         main_dets = match_fingerprints(obs, fps)
         all_detections.extend(main_dets)
 
-        await _persist_page_result(
+        page_id = await _persist_page_result(
             db, scan_job_id, str(resp.url),
             resp.status_code, len(main_dets),
             shot_path if shot_ok else None, None,
+        )
+        web_lib_matches_per_page.append(
+            (page_id, match_web_libraries(obs, asset_host, sri, retire_db))
         )
         log.info("scanned main_page url=%s status=%s detections=%d dynamic_scripts=%d",
                  resp.url, resp.status_code, len(main_dets), len(dynamic_scripts))
@@ -527,7 +543,7 @@ async def run_web_recon_async(
                 extra_host = urlsplit(extra_url).hostname or ""
                 if extra_host not in tls_cache:
                     tls_cache[extra_host] = await fetch_tls_issuer(extra_url)
-                extra_obs_static = build_observation_from_response(extra_resp, tls_cache[extra_host])
+                extra_obs_static, extra_sri = build_observation_from_response(extra_resp, tls_cache[extra_host])
 
                 shot_path = _screenshot_path(scan_job_id, idx)
                 dyn_scripts, shot_ok = await fetch_with_playwright(str(extra_resp.url), shot_path)
@@ -535,10 +551,13 @@ async def run_web_recon_async(
                 page_dets = match_fingerprints(extra_obs, fps)
                 all_detections.extend(page_dets)
 
-                await _persist_page_result(
+                page_id = await _persist_page_result(
                     db, scan_job_id, str(extra_resp.url),
                     extra_resp.status_code, len(page_dets),
                     shot_path if shot_ok else None, None,
+                )
+                web_lib_matches_per_page.append(
+                    (page_id, match_web_libraries(extra_obs, asset_host, extra_sri, retire_db))
                 )
                 log.info("crawled_page url=%s status=%s detections=%d dynamic_scripts=%d",
                          extra_url, extra_resp.status_code, len(page_dets), len(dyn_scripts))
@@ -556,6 +575,9 @@ async def run_web_recon_async(
 
         await persist_detections(db, asset_id=asset_id, detections=unique_detections,
                                  slug_to_meta=_slug_meta(fps))
+
+        await persist_web_libraries(db, asset_id, web_lib_matches_per_page, retire_db)
+        await redis_client.aclose()
 
         asset.last_scan_at = datetime.utcnow()
         job.status = ScanJobStatus.done

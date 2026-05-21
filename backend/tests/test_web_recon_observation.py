@@ -53,7 +53,7 @@ async def test_build_observation_from_response_collects_headers_cookies_html():
     transport = httpx.MockTransport(handler)
     async with httpx.AsyncClient(transport=transport) as http:
         resp = await http.get("https://x.local/")
-    obs = build_observation_from_response(resp, tls_issuer=None)
+    obs, _sri = build_observation_from_response(resp, tls_issuer=None)
     header_map = {k.lower(): v for k, v in obs.headers}
     assert header_map.get("server") == "cloudflare-nginx"
     assert "https://js.stripe.com/v3" in obs.script_srcs
