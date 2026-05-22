@@ -37,14 +37,36 @@ export interface UnmappedLibrary {
 
 const base = '/api/v1'
 
+export interface DetectedSignal {
+  signal_type: string
+  signal_value: string
+  first_seen_at: string
+  last_seen_at: string
+}
+
+export interface DetectedAsset {
+  asset_id: number
+  asset_name: string
+  asset_url: string | null
+  asset_type: string
+  signals: DetectedSignal[]
+  last_seen_at: string
+}
+
 export async function listVendors(params: {
   tier?: VendorCriticality
   breach_status?: BreachStatus
+  domain?: string
 } = {}): Promise<PaginatedVendors> {
   const { data } = await axios.get(`${base}/vendors`, {
     params,
     withCredentials: true,
   })
+  return data
+}
+
+export async function getVendorDetectedAssets(id: number): Promise<DetectedAsset[]> {
+  const { data } = await axios.get(`${base}/vendors/${id}/detected-assets`, { withCredentials: true })
   return data
 }
 

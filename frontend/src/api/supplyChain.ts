@@ -25,6 +25,7 @@ export interface VendorRow {
   tier: string
   breach_status: string
   blast_radius_assets: number
+  detected_assets: number
   teams: number
   kev_count: number
 }
@@ -48,7 +49,10 @@ export interface SupplyChainDashboard {
   matrix: MatrixCell[]
 }
 
-export async function getSupplyChainDashboard(): Promise<SupplyChainDashboard> {
-  const { data } = await axios.get('/api/v1/dashboard/supply-chain', { withCredentials: true })
+export async function getSupplyChainDashboard(params: { domain?: string } = {}): Promise<SupplyChainDashboard> {
+  const { data } = await axios.get('/api/v1/dashboard/supply-chain', {
+    params,
+    withCredentials: true,
+  })
   return data
 }

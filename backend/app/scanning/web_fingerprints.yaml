@@ -1,4 +1,4 @@
-# Curated v1 catalog — ~30 decision-relevant vendors.
+# Curated catalog — decision-relevant vendors (static HTML + dynamic network signals).
 # Signals are OR'd: any match registers a detection.
 # `name` on header signals is case-insensitive header name.
 
@@ -207,3 +207,214 @@
   criticality: tier_3
   signals:
     - { type: script_src, pattern: 'connect\.facebook\.net.*fbevents\.js' }
+
+# ── Ad networks & content recommendation ─────────────────────────────────────
+
+- vendor_slug: taboola
+  vendor_name: Taboola
+  criticality: tier_3
+  signals:
+    - { type: script_src, pattern: 'cdn\.taboola\.com' }
+    - { type: script_src, pattern: 'trc\.taboola\.com' }
+    - { type: cookie,     pattern: '^taboola' }
+
+- vendor_slug: outbrain
+  vendor_name: Outbrain
+  criticality: tier_3
+  signals:
+    - { type: script_src, pattern: 'amplify\.outbrain\.com' }
+    - { type: script_src, pattern: 'widgets\.outbrain\.com' }
+    - { type: script_src, pattern: 'tr\.outbrain\.com' }
+    - { type: script_src, pattern: 'wave\.outbrain\.com' }
+
+- vendor_slug: criteo
+  vendor_name: Criteo
+  criticality: tier_3
+  signals:
+    - { type: script_src, pattern: 'static\.criteo\.net' }
+    - { type: script_src, pattern: 'dis\.criteo\.com' }
+    - { type: cookie,     pattern: '^cto_' }
+
+- vendor_slug: google-ads
+  vendor_name: Google Ads
+  criticality: tier_3
+  signals:
+    - { type: script_src, pattern: 'googleads\.g\.doubleclick\.net' }
+    - { type: script_src, pattern: 'googletagmanager\.com/gtag/js\?id=AW-' }
+    - { type: script_src, pattern: 'googleadservices\.com' }
+
+- vendor_slug: tiktok-pixel
+  vendor_name: TikTok Pixel
+  criticality: tier_3
+  signals:
+    - { type: script_src, pattern: 'analytics\.tiktok\.com' }
+
+- vendor_slug: twitter-pixel
+  vendor_name: X (Twitter) Pixel
+  criticality: tier_3
+  signals:
+    - { type: script_src, pattern: 'static\.ads-twitter\.com' }
+    - { type: script_src, pattern: 'analytics\.twitter\.com' }
+
+- vendor_slug: linkedin-insight
+  vendor_name: LinkedIn Insight Tag
+  criticality: tier_3
+  signals:
+    - { type: script_src, pattern: 'snap\.licdn\.com' }
+
+# ── Security / WAF / infrastructure ──────────────────────────────────────────
+
+- vendor_slug: imperva
+  vendor_name: Imperva (Incapsula)
+  criticality: tier_1
+  signals:
+    - { type: script_src, pattern: '_Incapsula_Resource' }
+    - { type: cookie,     pattern: '^visid_incap_' }
+    - { type: cookie,     pattern: '^incap_ses_' }
+    - { type: header,     name: x-iinfo, pattern: '.+' }
+
+- vendor_slug: sucuri
+  vendor_name: Sucuri
+  criticality: tier_1
+  signals:
+    - { type: header, name: x-sucuri-id,      pattern: '.+' }
+    - { type: header, name: x-sucuri-cache,    pattern: '.+' }
+
+- vendor_slug: google-recaptcha
+  vendor_name: Google reCAPTCHA
+  criticality: tier_2
+  signals:
+    - { type: script_src, pattern: 'google\.com/recaptcha' }
+    - { type: script_src, pattern: 'gstatic\.com/recaptcha' }
+    - { type: link_href,  pattern: 'google\.com/recaptcha' }
+
+# ── CMS platforms ─────────────────────────────────────────────────────────────
+
+- vendor_slug: wordpress
+  vendor_name: WordPress
+  criticality: tier_2
+  signals:
+    - { type: script_src, pattern: '/wp-content/' }
+    - { type: script_src, pattern: '/wp-includes/' }
+    - { type: link_href,  pattern: '/wp-content/' }
+
+- vendor_slug: drupal
+  vendor_name: Drupal
+  criticality: tier_2
+  signals:
+    - { type: script_src, pattern: '/sites/default/files/' }
+    - { type: script_src, pattern: 'drupal\.js' }
+    - { type: header,     name: x-generator, pattern: 'Drupal' }
+
+# ── Analytics ─────────────────────────────────────────────────────────────────
+
+- vendor_slug: microsoft-clarity
+  vendor_name: Microsoft Clarity
+  criticality: tier_2
+  signals:
+    - { type: script_src, pattern: 'clarity\.ms/tag' }
+    - { type: cookie,     pattern: '^_clck|^_clsk|^CLID' }
+
+- vendor_slug: adobe-analytics
+  vendor_name: Adobe Analytics
+  criticality: tier_2
+  signals:
+    - { type: script_src, pattern: 'assets\.adobedtm\.com' }
+    - { type: script_src, pattern: 'omtrdc\.net' }
+    - { type: script_src, pattern: '2o7\.net' }
+    - { type: cookie,     pattern: '^s_ecid|^s_cc|^s_sq' }
+
+- vendor_slug: heap
+  vendor_name: Heap Analytics
+  criticality: tier_2
+  signals:
+    - { type: script_src, pattern: 'cdn\.heapanalytics\.com' }
+    - { type: cookie,     pattern: '^_hp2' }
+
+- vendor_slug: fullstory
+  vendor_name: FullStory
+  criticality: tier_2
+  signals:
+    - { type: script_src, pattern: 'edge\.fullstory\.com' }
+    - { type: script_src, pattern: 'rs\.fullstory\.com' }
+
+- vendor_slug: logrocket
+  vendor_name: LogRocket
+  criticality: tier_2
+  signals:
+    - { type: script_src, pattern: 'cdn\.logrocket\.com' }
+    - { type: script_src, pattern: 'cdn\.lr-ingest\.io' }
+
+- vendor_slug: pendo
+  vendor_name: Pendo
+  criticality: tier_2
+  signals:
+    - { type: script_src, pattern: 'cdn\.pendo\.io' }
+    - { type: script_src, pattern: 'app\.pendo\.io' }
+
+- vendor_slug: tealium
+  vendor_name: Tealium
+  criticality: tier_2
+  signals:
+    - { type: script_src, pattern: 'tags\.tiqcdn\.com' }
+    - { type: script_src, pattern: 'collect\.tealiumiq\.com' }
+
+# ── Consent management ────────────────────────────────────────────────────────
+
+- vendor_slug: onetrust
+  vendor_name: OneTrust
+  criticality: tier_2
+  signals:
+    - { type: script_src, pattern: 'cdn\.cookielaw\.org' }
+    - { type: cookie,     pattern: '^OptanonConsent|^OptanonAlertBoxClosed' }
+
+- vendor_slug: cookiebot
+  vendor_name: Cookiebot
+  criticality: tier_2
+  signals:
+    - { type: script_src, pattern: 'consent\.cookiebot\.com' }
+    - { type: cookie,     pattern: '^CookieConsent' }
+
+# ── Customer support ──────────────────────────────────────────────────────────
+
+- vendor_slug: drift
+  vendor_name: Drift
+  criticality: tier_2
+  signals:
+    - { type: script_src, pattern: 'js\.driftt\.com' }
+    - { type: script_src, pattern: 'js\.drift\.com' }
+
+- vendor_slug: crisp
+  vendor_name: Crisp
+  criticality: tier_2
+  signals:
+    - { type: script_src, pattern: 'client\.crisp\.chat' }
+
+- vendor_slug: livechat
+  vendor_name: LiveChat
+  criticality: tier_2
+  signals:
+    - { type: script_src, pattern: 'cdn\.livechatinc\.com' }
+
+- vendor_slug: freshchat
+  vendor_name: Freshchat / Freshdesk
+  criticality: tier_2
+  signals:
+    - { type: script_src, pattern: 'wchat\.freshchat\.com' }
+    - { type: script_src, pattern: 'fw-cdn\.com' }
+
+# ── Video ─────────────────────────────────────────────────────────────────────
+
+- vendor_slug: vimeo
+  vendor_name: Vimeo
+  criticality: tier_3
+  signals:
+    - { type: script_src, pattern: 'player\.vimeo\.com' }
+    - { type: link_href,  pattern: 'player\.vimeo\.com' }
+
+- vendor_slug: wistia
+  vendor_name: Wistia
+  criticality: tier_3
+  signals:
+    - { type: script_src, pattern: 'fast\.wistia\.com' }
+    - { type: script_src, pattern: 'embedwistia-a\.akamaihd\.net' }

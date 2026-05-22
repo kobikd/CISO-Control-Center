@@ -9,12 +9,12 @@ describe('VendorTable', () => {
         rows={[
           { id: 1, name: 'Okta', slug: 'okta', tier: 'tier_1',
             breach_status: 'active_incident', blast_radius_assets: 47,
-            teams: 12, kev_count: 3 },
+            detected_assets: 3, teams: 12, kev_count: 3 },
         ]}
       />,
     )
     expect(screen.getByText('Okta')).toBeInTheDocument()
-    expect(screen.getByText('47 assets')).toBeInTheDocument()
+    expect(screen.getByText('3 assets')).toBeInTheDocument()
     expect(screen.getByText('BREACHED')).toBeInTheDocument()
   })
 })

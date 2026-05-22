@@ -8,6 +8,7 @@ from app.models.vulnerability import Vulnerability, VulnSeverity, VulnStatus
 from app.models.user import User
 from app.models.vendor import Vendor, BreachStatus, VendorCriticality
 from app.models.library import Library, LicenseType
+from app.models.detection import VendorDetection
 from app.models.team import Team
 from app.schemas.dashboard import (
     SupplyChainDashboard, IncidentBannerPayload, TierStats, VendorRow, MatrixCell,
@@ -67,6 +68,7 @@ async def recent_activity(
 
 @router.get("/supply-chain", response_model=SupplyChainDashboard)
 async def supply_chain(
+    domain: str | None = None,
     db: AsyncSession = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
@@ -135,11 +137,28 @@ async def supply_chain(
         (Vendor.breach_status == BreachStatus.disclosed, 1),
         else_=2,
     )
-    vendors = (await db.execute(select(Vendor).order_by(order_case))).scalars().all()
+    vq = select(Vendor).order_by(order_case)
+    if domain:
+        pat = f"%{domain}%"
+        vq = vq.where(
+            Vendor.id.in_(
+                select(VendorDetection.vendor_id)
+                .join(Asset, Asset.id == VendorDetection.asset_id)
+                .where(
+                    Asset.deleted_at.is_(None),
+                    (Asset.url.ilike(pat) | Asset.name.ilike(pat)),
+                )
+            )
+        )
+    vendors = (await db.execute(vq)).scalars().all()
 
     for v in vendors:
         a = (await db.execute(
             select(func.count(distinct(Library.asset_id))).where(Library.vendor_id == v.id)
+        )).scalar_one()
+        d = (await db.execute(
+            select(func.count(distinct(VendorDetection.asset_id)))
+            .where(VendorDetection.vendor_id == v.id)
         )).scalar_one()
         t = (await db.execute(
             select(func.count(distinct(Asset.team_id)))
@@ -164,7 +183,7 @@ async def supply_chain(
         vendor_rows.append(VendorRow(
             id=v.id, name=v.name, slug=v.slug,
             tier=v.criticality.value, breach_status=v.breach_status.value,
-            blast_radius_assets=int(a), teams=int(t), kev_count=int(k),
+            blast_radius_assets=int(a), detected_assets=int(d), teams=int(t), kev_count=int(k),
         ))
         matrix_cells.append(MatrixCell(
             vendor_id=v.id, vendor_name=v.name, tier=v.criticality.value,

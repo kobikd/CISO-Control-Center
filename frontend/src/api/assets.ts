@@ -27,6 +27,12 @@ export interface AssetCreateInput {
   scan_interval_hours?: number
 }
 
+export interface AssetUpdateInput {
+  name?: string
+  status?: AssetStatus
+  scan_interval_hours?: number
+}
+
 export interface PaginatedAssets {
   data: Asset[]
   total: number
@@ -40,6 +46,17 @@ export interface ScanJobOut {
   status: ScanJobStatus
   started_at: string | null
   completed_at: string | null
+  error_message?: string | null
+}
+
+export interface ScanPageOut {
+  id: number
+  url: string
+  http_status: number | null
+  detections_count: number
+  screenshot_url: string | null
+  error: string | null
+  scanned_at: string
 }
 
 export interface SignalOut {
@@ -59,8 +76,18 @@ export async function listAssets(params: { page?: number; per_page?: number } = 
   return data
 }
 
+export async function getAsset(id: number) {
+  const { data } = await apiClient.get<Asset>(`/assets/${id}`)
+  return data
+}
+
 export async function createAsset(input: AssetCreateInput) {
   const { data } = await apiClient.post<Asset>('/assets', input)
+  return data
+}
+
+export async function updateAsset(id: number, input: AssetUpdateInput) {
+  const { data } = await apiClient.patch<Asset>(`/assets/${id}`, input)
   return data
 }
 
@@ -81,4 +108,9 @@ export async function listScanJobs(id: number) {
 export async function listDetections(id: number) {
   const { data } = await apiClient.get<VendorDetectionsGroup[]>(`/assets/${id}/detections`)
   return data
+}
+
+export async function listScanPages(assetId: number, jobId: number) {
+  const { data } = await apiClient.get<{ data: ScanPageOut[] }>(`/assets/${assetId}/scan-jobs/${jobId}/pages`)
+  return data.data
 }

@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import redis.asyncio as aioredis
 
 from workers.celery_app import celery_app
-from app.database import AsyncSessionLocal
+from app.database import AsyncSessionLocal, engine
 from app.config import get_settings
 from app.models.asset import Asset, ScanJob, ScanJobType, ScanJobStatus
 from app.models.library import Library, LicenseType, Ecosystem
@@ -113,6 +113,7 @@ async def run_sca_scan_async(db: AsyncSession, redis: aioredis.Redis, asset_id: 
 def run_sca_scan(self, asset_id: int):
     """Sync Celery entrypoint — delegates to the async implementation."""
     async def _runner():
+        await engine.dispose()
         async with AsyncSessionLocal() as db:
             redis = aioredis.from_url(get_settings().redis_url, decode_responses=True)
             try:
@@ -120,7 +121,13 @@ def run_sca_scan(self, asset_id: int):
             finally:
                 await redis.aclose()
 
-    asyncio.run(_runner())
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    try:
+        loop.run_until_complete(_runner())
+    finally:
+        loop.close()
+        asyncio.set_event_loop(None)
 
 
 @celery_app.task(bind=True, name="workers.scans.run_ssl_check")

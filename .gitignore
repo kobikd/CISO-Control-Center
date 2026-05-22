@@ -10,7 +10,23 @@ frontend/dist/
 
 # Env
 .env
+.env.*.local
 
 # Project
 .superpowers/
 .worktrees/
+
+# Local docker overrides (per CLAUDE.md, do not commit)
+docker-compose.override.yml
+
+# Celery / Playwright runtime artifacts
+backend/celerybeat-schedule
+backend/screenshots/
+.playwright-mcp/
+
+# Local netlify state
+.netlify/
+
+# Stray local files at repo root
+/=*
+/vendors-page.png

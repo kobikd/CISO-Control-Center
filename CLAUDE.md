@@ -21,8 +21,8 @@ docker compose down -v                  # nuke volumes (resets MySQL)
 ### Backend (from `backend/`, with `.venv` active)
 ```bash
 .venv/bin/uvicorn app.main:app --reload --port 8000           # API
-celery -A workers.celery_app worker -Q scans,intel -l info    # worker
-celery -A workers.celery_app beat -l info                     # scheduled tasks
+celery -A workers.celery_app worker -Q scans,intel,recon -l info  # worker (all three queues)
+celery -A workers.celery_app beat -l info                         # scheduled tasks
 
 alembic upgrade head                                           # apply migrations
 alembic revision --autogenerate -m "msg"                       # create migration
@@ -43,6 +43,9 @@ npm run test:watch                      # vitest watch
 npm run dev                             # vite dev server :5173
 npm run build                           # tsc + vite build
 ```
+
+#### Test auth pattern
+Route tests use `conftest.py` fixtures (`db`, `admin_user`, `admin_token`, `client`) — never `DEV_AUTH_BYPASS`. The `client` fixture is an `httpx.AsyncClient` with `ASGITransport` that has `get_db` overridden. Pass auth as `cookies={"session": admin_token}` on each request. All route tests must be `async` and decorated with `@pytest.mark.asyncio`.
 
 ### Browser QA seed
 `backend/scripts/seed_browser_qa.py` is idempotent and prints a session cookie. See `docs/superpowers/HANDOFF-2026-04-25.md` for the full recipe (it works around the localhost/container DNS gotcha — see "Known dev-env gotcha" below).
@@ -70,10 +73,17 @@ HttpOnly cookie named `session` holds an opaque token; the SHA-256 of it is stor
 5. Vendor map is **DB-as-source-of-truth**. `vendor_map.yaml` only seeds on first boot and never overwrites existing rows.
 
 ### Frontend
-- `src/App.tsx` defines routes under an `<AuthGuard>` that calls `useAuth()` from `src/context/AuthContext.tsx`.
-- All API calls go through `src/api/client.ts` (axios, `baseURL: '/api/v1'`, `withCredentials: true`). One typed module per resource (`vendors.ts`, `teams.ts`, `supplyChain.ts`, `auth.ts`).
+- `src/App.tsx` defines routes under an `<AuthGuard>` that calls `useAuth()` from `src/context/AuthContext.tsx`. Pages: Dashboard, Assets, Vendors, Dependencies, Intel, Settings — all under `src/pages/`. Components in `src/components/`.
+- All API calls go through `src/api/client.ts` (axios, `baseURL: '/api/v1'`, `withCredentials: true`). One typed module per resource (`vendors.ts`, `teams.ts`, `supplyChain.ts`, `auth.ts`, `assets.ts`).
 - `vite.config.ts` proxies `/api` and `/auth` to `http://localhost:8000` — this only works when vite runs **on the host**, not from inside the frontend container (see gotcha).
 - Vitest config uses `jsdom` + `src/test-setup.ts`. Component tests live next to components (`*.test.tsx`).
+
+### Celery workers
+Three worker modules, each mapped to a dedicated queue via `task_routes` in `workers/celery_app.py`:
+- `workers/scans.py` (`scans` queue) — SCA scan tasks + `check_scan_schedule` beat (every 5 min) + `run_daily_sca` beat (02:00 UTC).
+- `workers/intel_tasks.py` (`intel` queue) — `fetch_intel_feeds` beat (every 6h) + `purge_expired_sessions` beat (hourly).
+- `workers/web_recon.py` (`recon` queue) — domain fingerprinting tasks; `refresh_all_domains` beat (Mon 03:00 UTC).
+- `workers/enrichment.py` (no queue — imports into celery_app directly) — `refresh_kev_feed` (every 6h) + `refresh_eol_data` (every 24h), writes to Redis caches read by `app/scanning/kev_cache.py` / `eol_cache.py`.
 
 ## Known dev-env gotcha
 

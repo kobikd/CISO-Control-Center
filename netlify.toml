@@ -1,0 +1,33 @@
+# Netlify build config for the frontend in a monorepo layout.
+# Backend (FastAPI + Celery + MySQL + Redis) is NOT deployed by Netlify.
+# Set BACKEND_URL in Netlify site settings -> Environment after the backend
+# is deployed (e.g. to Fly.io), then redeploy to wire up the API proxy.
+
+[build]
+  base    = "frontend"
+  command = "npm ci && npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# Proxy API + auth calls to the deployed backend.
+# Until BACKEND_URL is set, these resolve to a placeholder host that will 502 —
+# this is intentional so the failure is obvious during early setup.
+[[redirects]]
+  from   = "/api/*"
+  to     = "${BACKEND_URL}/api/:splat"
+  status = 200
+  force  = true
+
+[[redirects]]
+  from   = "/auth/*"
+  to     = "${BACKEND_URL}/auth/:splat"
+  status = 200
+  force  = true
+
+# SPA fallback — every non-asset path serves index.html.
+[[redirects]]
+  from   = "/*"
+  to     = "/index.html"
+  status = 200

@@ -19,8 +19,10 @@ class Settings(BaseSettings):
     oauth_redirect_base: str = "http://localhost:8000"
     session_ttl_hours: int = 24
     db_echo: bool = False
+    dev_auth_bypass: bool = False
+    screenshots_dir: str = "/app/screenshots"
 
-    model_config = {"env_file": ".env"}
+    model_config = {"env_file": ".env", "extra": "ignore"}
 
     @field_validator("secret_key")
     @classmethod

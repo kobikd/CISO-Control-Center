@@ -4,7 +4,7 @@ import {
   Asset, ScanJobStatus,
 } from '../api/assets'
 import { AssetTable } from '../components/assets/AssetTable'
-import { AddDomainModal } from '../components/assets/AddDomainModal'
+import { AddAssetModal } from '../components/assets/AddAssetModal'
 import { AssetDetailDrawer } from '../components/assets/AssetDetailDrawer'
 
 export function Assets() {
@@ -60,14 +60,14 @@ export function Assets() {
         </div>
         <button onClick={() => setAddOpen(true)}
           className="bg-indigo-700 hover:bg-indigo-600 text-white text-sm px-3 py-1.5 rounded">
-          + Add Domain
+          + Add Asset
         </button>
       </header>
 
       <AssetTable rows={rows} statuses={statuses} detectionCounts={counts}
         onOpen={setDetailId} onScan={onScan} onDelete={onDelete} />
 
-      <AddDomainModal open={addOpen} onClose={() => setAddOpen(false)} onCreated={refresh} />
+      <AddAssetModal open={addOpen} onClose={() => setAddOpen(false)} onCreated={refresh} />
       {detailId !== null && (
         <AssetDetailDrawer assetId={detailId} onClose={() => setDetailId(null)} />
       )}

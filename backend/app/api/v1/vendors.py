@@ -1,5 +1,7 @@
+from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Response, status as http_status
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, distinct, update
@@ -9,7 +11,7 @@ from app.auth.middleware import get_current_user, require_admin
 from app.models.vendor import Vendor, VendorCriticality, BreachStatus
 from app.models.library import Library
 from app.models.asset import Asset
-from app.models.detection import VendorDetection
+from app.models.detection import VendorDetection, DetectionSignalType
 from app.models.user import User
 from app.schemas.vendor import VendorOut, VendorDetail, VendorPatch, PaginatedVendors, VendorCreate
 
@@ -18,9 +20,10 @@ router = APIRouter(prefix="/vendors", tags=["vendors"])
 
 @router.get("", response_model=PaginatedVendors)
 async def list_vendors(
-    page: int = 1, per_page: int = 50,
+    page: int = 1, per_page: int = 200,
     tier: VendorCriticality | None = None,
     breach_status: BreachStatus | None = None,
+    domain: str | None = None,
     db: AsyncSession = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
@@ -29,6 +32,19 @@ async def list_vendors(
         q = q.where(Vendor.criticality == tier)
     if breach_status:
         q = q.where(Vendor.breach_status == breach_status)
+    if domain:
+        # Only vendors detected on assets whose URL/name contains the domain string
+        domain_pat = f"%{domain}%"
+        q = q.where(
+            Vendor.id.in_(
+                select(VendorDetection.vendor_id)
+                .join(Asset, Asset.id == VendorDetection.asset_id)
+                .where(
+                    Asset.deleted_at.is_(None),
+                    (Asset.url.ilike(domain_pat) | Asset.name.ilike(domain_pat)),
+                )
+            )
+        )
     total = (await db.execute(select(func.count()).select_from(q.subquery()))).scalar_one()
     result = await db.execute(q.offset((page - 1) * per_page).limit(per_page))
     return PaginatedVendors(
@@ -66,6 +82,63 @@ async def get_vendor(
         blast_radius_teams=int(teams),
         kev_matches=int(kev),
     )
+
+
+class DetectedSignal(BaseModel):
+    signal_type: str
+    signal_value: str
+    first_seen_at: datetime
+    last_seen_at: datetime
+
+
+class DetectedAsset(BaseModel):
+    asset_id: int
+    asset_name: str
+    asset_url: str | None
+    asset_type: str
+    signals: list[DetectedSignal]
+    last_seen_at: datetime
+
+
+@router.get("/{vendor_id}/detected-assets", response_model=list[DetectedAsset])
+async def vendor_detected_assets(
+    vendor_id: int,
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    v = await db.get(Vendor, vendor_id)
+    if not v:
+        raise HTTPException(status_code=404, detail="Vendor not found")
+
+    rows = (await db.execute(
+        select(VendorDetection, Asset)
+        .join(Asset, Asset.id == VendorDetection.asset_id)
+        .where(VendorDetection.vendor_id == vendor_id, Asset.deleted_at.is_(None))
+        .order_by(VendorDetection.last_seen_at.desc())
+    )).all()
+
+    by_asset: dict[int, DetectedAsset] = {}
+    for det, asset in rows:
+        if asset.id not in by_asset:
+            by_asset[asset.id] = DetectedAsset(
+                asset_id=asset.id,
+                asset_name=asset.name,
+                asset_url=asset.url,
+                asset_type=asset.type.value,
+                signals=[],
+                last_seen_at=det.last_seen_at,
+            )
+        entry = by_asset[asset.id]
+        entry.signals.append(DetectedSignal(
+            signal_type=det.signal_type.value,
+            signal_value=det.signal_value,
+            first_seen_at=det.first_seen_at,
+            last_seen_at=det.last_seen_at,
+        ))
+        if det.last_seen_at > entry.last_seen_at:
+            by_asset[asset.id] = entry.model_copy(update={"last_seen_at": det.last_seen_at})
+
+    return sorted(by_asset.values(), key=lambda x: x.last_seen_at, reverse=True)
 
 
 @router.patch("/{vendor_id}", response_model=VendorOut)

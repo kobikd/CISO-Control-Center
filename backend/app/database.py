@@ -20,8 +20,8 @@ def make_session_factory(engine):
 # Module-level engine — initialized from settings at import time.
 # In tests, call get_settings.cache_clear() before overriding DATABASE_URL
 # to avoid stale cache pointing to the wrong URL.
-_engine = make_engine(get_settings().database_url)
-AsyncSessionLocal = make_session_factory(_engine)
+engine = make_engine(get_settings().database_url)
+AsyncSessionLocal = make_session_factory(engine)
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:

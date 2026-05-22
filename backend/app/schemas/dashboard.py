@@ -27,6 +27,7 @@ class VendorRow(BaseModel):
     tier: str
     breach_status: str
     blast_radius_assets: int
+    detected_assets: int
     teams: int
     kev_count: int
 

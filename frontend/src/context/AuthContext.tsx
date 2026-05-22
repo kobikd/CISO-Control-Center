@@ -15,11 +15,15 @@ const AuthContext = createContext<AuthContextValue>({
 
 export { AuthContext }
 
+const DEV_USER: User = { id: 0, email: 'dev@local', name: 'Dev User', avatar_url: null, role: 'admin' }
+const BYPASS = import.meta.env.VITE_DEV_AUTH_BYPASS === 'true'
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [user, setUser] = useState<User | null>(BYPASS ? DEV_USER : null)
+  const [loading, setLoading] = useState(!BYPASS)
 
   useEffect(() => {
+    if (BYPASS) return
     getMe()
       .then(setUser)
       .catch(() => setUser(null))

@@ -16,5 +16,6 @@ RUN curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh \
 
 COPY requirements.txt requirements-test.txt ./
 RUN pip install --no-cache-dir -r requirements.txt -r requirements-test.txt
+RUN playwright install --with-deps chromium
 COPY . .
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
