@@ -26,6 +26,7 @@ backend/screenshots/
 
 # Local netlify state
 .netlify/
+/deploy-*.zip
 
 # Stray local files at repo root
 /=*
